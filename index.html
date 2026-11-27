@@ -1142,7 +1142,7 @@
       </div>
       <div class="ob-group">
         <button type="button" class="ob-btn" id="stance-hold-btn" title="Tenir position : n'engage que ce qui est à portée, ne poursuit pas"><svg class="ico" aria-hidden="true"><use href="#i-armure"/></svg></button>
-        <button type="button" class="ob-btn active" id="stance-follow-btn" title="Suivre : poursuit les ennemis proches avant de revenir"><svg class="ico" aria-hidden="true"><use href="#i-deplacer"/></svg></button>
+        <button type="button" class="ob-btn active" id="stance-follow-btn" title="Suivre : l'infanterie charge à 30 cases, les archers appuient, puis tous reviennent"><svg class="ico" aria-hidden="true"><use href="#i-deplacer"/></svg></button>
       </div>
       <div class="ob-group">
         <button type="button" class="ob-btn active" id="formation-auto-btn" title="Formation groupée (par défaut)">⬡</button>
@@ -2136,6 +2136,7 @@
     }
     const sel = soldiers.filter(s => s.selected);
     if(!sel.length){ fmtCancel(); return; }
+    newTroopGroup(sel);
     sel.forEach(s => { s.autoEngage = null; s.autoTargetId = null; s.manualOrder = true; });
     if(sel.length === 1) assignFormation(sel, fmtPreview.cx, fmtPreview.cy);
     else { fmtAssign(sel, fmtPreview.cx, fmtPreview.cy, fmtPreview.angle, fmtPreview.shape); staggerRelease(sel, fmtPreview.cx, fmtPreview.cy); }
@@ -3108,6 +3109,13 @@
   let gameStartAt = performance.now();
   let statSoldiersLost = 0, statVillagersLost = 0, statEnemiesKilled = 0, statCampsCaptured = 0;
   let soldierCounter = 0;
+  // Groupes de troupes : chaque ordre donné à une sélection crée un nouveau groupe ; un soldat resélectionné
+  // dans une autre sélection quitte son ancien groupe pour rejoindre le nouveau.
+  let troopGroupCounter = 0;
+  function newTroopGroup(list){
+    const id = ++troopGroupCounter;
+    for(const s of list) s.groupId = id;
+  }
   function spawnSoldier(bx, by, kind){
     kind = kind || 'epeiste';
     const table = PLAYER_UNIT_LEVELS[kind] || PLAYER_UNIT_LEVELS.epeiste;
@@ -4173,33 +4181,149 @@
     }
   }
 
-  /* ================= DÉFENSE AUTOMATIQUE DES SOLDATS ================= */
-  const DEFENSE_RADIUS = 7 * TILE;   // un soldat au repos engage un ennemi dans ce rayon autour de son poste
-  const DEFENSE_LEASH  = 11 * TILE;  // au-delà de son poste, il abandonne la poursuite et y retourne
+  /* ================= DÉFENSE AUTOMATIQUE DES SOLDATS (PAR GROUPES) ================= */
+  // Chaque ordre donné à une sélection crée un groupe (groupId) ; resélectionné dans un autre ordre, un soldat change
+  // de groupe. Les recrues sans ordre sont regroupées d'après leurs postes de garde voisins. Un seul scan par groupe,
+  // toutes les 300 ms, au lieu d'un par soldat.
+  //  - Infanterie : si un ennemi est à moins de 30 cases du poste du groupe, tout le groupe charge (les archers du
+  //    même groupe suivent en appui) ; quand il n'y en a plus, tout le monde retourne à son poste.
+  //  - Archers : ne chargent jamais d'eux-mêmes (ils tirent depuis leur poste sur ce qui est à portée). Un ennemi
+  //    à moins de 15 cases appelle l'infanterie de leur groupe, ou le groupe d'infanterie le plus proche (< 30 cases).
+  //  - Appui : le groupe d'archers seuls le plus proche d'une infanterie engagée (< 30 cases) vient la soutenir
+  //    tant qu'elle a un ennemi à poursuivre, puis rentre à son poste.
+  const GROUP_CELL        = 6 * TILE;    // recrues sans groupe : postes voisins = même groupe
+  const INF_AGGRO         = 30 * TILE;   // aggro de l'infanterie, mesuré depuis le poste du groupe
+  const ARCHER_AGGRO      = 15 * TILE;   // un ennemi aussi proche des archers appelle l'infanterie
+  const SUPPORT_LINK      = 30 * TILE;   // distance max entre l'infanterie engagée et les archers qui l'appuient
+  const GROUP_TICK_MS     = 300;
+  let soldierGroups = [], groupsAt = -1e9;
 
-  function updateSoldierDefense(now){
-    // Avec beaucoup de soldats, chacun ne cherche un ennemi qu'une image sur quatre (latence invisible)
-    const phases = soldiers.length > 300 ? 4 : 1;
-    let defIdx = 0;
+  // Ennemi vivant le plus proche dans un grand rayon (nearestIn est limité à une cellule de grille)
+  function nearestEnemyWide(x, y, maxD){
+    const cx = Math.floor(x / AGGRO_RANGE), cy = Math.floor(y / AGGRO_RANGE), R = Math.ceil(maxD / AGGRO_RANGE);
+    let best = null, bd = maxD * maxD;
+    for(let gy = cy-R; gy <= cy+R; gy++){
+      for(let gx = cx-R; gx <= cx+R; gx++){
+        const a = enemyGrid.get((gx + 512) * 4096 + (gy + 512));
+        if(!a) continue;
+        for(let i = 0; i < a.length; i++){
+          const u = a[i], dx = u.x - x, dy = u.y - y, d2 = dx*dx + dy*dy;
+          if(d2 < bd && u.hp > 0){ bd = d2; best = u; }
+        }
+      }
+    }
+    return best;
+  }
+
+  function rebuildSoldierGroups(){
+    // 1) groupes explicites (groupId, créé à chaque ordre) ; 2) troupes sans groupe (recrues, anciennes sauvegardes) :
+    // regroupées par postes de garde voisins
+    const byId = new Map(), cells = new Map();
     for(const s of soldiers){
-      if(s.autoEngage && s.autoEngage !== 'returning'){
-        const t = enemyById.get(s.autoTargetId);
-        if(!t || dist2D(s.guardX, s.guardY, t.x, t.y) > DEFENSE_LEASH){
+      s._grp = null;
+      if(s.hp <= 0 || s.stance === 'tenir' || s.manualOrder) continue;
+      if(s.groupId){
+        let g = byId.get(s.groupId);
+        if(!g){ g = {members: [], inf: 0, arch: 0, gx: 0, gy: 0, alert: false, tgt: null, support: false}; byId.set(s.groupId, g); }
+        g.members.push(s);
+      } else {
+        const cx = Math.floor(s.guardX / GROUP_CELL), cy = Math.floor(s.guardY / GROUP_CELL), key = cx + ',' + cy;
+        let c = cells.get(key);
+        if(!c){ c = {cx, cy, members: [], parent: null}; cells.set(key, c); }
+        c.members.push(s);
+      }
+    }
+    const root = (c)=>{ while(c.parent) c = c.parent; return c; };
+    for(const c of cells.values()){
+      for(let dy = -1; dy <= 1; dy++) for(let dx = -1; dx <= 1; dx++){
+        if(!dx && !dy) continue;
+        const o = cells.get((c.cx+dx) + ',' + (c.cy+dy));
+        if(o){ const r1 = root(c), r2 = root(o); if(r1 !== r2) r2.parent = r1; }
+      }
+    }
+    const auto = new Map();
+    for(const c of cells.values()){
+      const r = root(c);
+      let g = auto.get(r);
+      if(!g){ g = {members: [], inf: 0, arch: 0, gx: 0, gy: 0, alert: false, tgt: null, support: false}; auto.set(r, g); }
+      for(const m of c.members) g.members.push(m);
+    }
+    soldierGroups = [...byId.values(), ...auto.values()];
+    for(const g of soldierGroups){
+      for(const m of g.members){
+        m._grp = g; g.gx += m.guardX; g.gy += m.guardY;
+        if(m.kind === 'archer') g.arch++; else g.inf++;
+      }
+      g.gx /= g.members.length; g.gy /= g.members.length;
+    }
+  }
+
+  function evaluateSoldierGroups(){
+    rebuildSoldierGroups();
+    const withInf = [], archOnly = [];
+    for(const g of soldierGroups) (g.inf ? withInf : archOnly).push(g);
+    // 1) un groupe avec de l'infanterie détecte à 30 cases de son poste : tout le groupe (archers compris) s'engage
+    for(const g of withInf){
+      const e = nearestEnemyWide(g.gx, g.gy, INF_AGGRO);
+      if(e){ g.alert = true; g.tgt = e; }
+    }
+    // 2) un ennemi à 15 cases d'archers appelle l'infanterie : celle de leur propre groupe, sinon le groupe d'infanterie
+    //    le plus proche (à moins de 30 cases)
+    for(const g of soldierGroups){
+      if(!g.arch) continue;
+      const e = nearestEnemyWide(g.gx, g.gy, ARCHER_AGGRO);
+      if(!e) continue;
+      if(g.inf){ if(!g.alert){ g.alert = true; g.tgt = e; } continue; }
+      let bestG = null, bd = SUPPORT_LINK;
+      for(const ig of withInf){
+        const d = dist2D(g.gx, g.gy, ig.gx, ig.gy);
+        if(d < bd){ bd = d; bestG = ig; }
+      }
+      if(bestG && !bestG.alert){ bestG.alert = true; bestG.tgt = e; }
+    }
+    // 3) chaque groupe d'infanterie engagé est appuyé par le groupe d'archers seuls (libre) le plus proche
+    for(const ig of withInf){
+      if(!ig.alert) continue;
+      let bestG = null, bd = SUPPORT_LINK;
+      for(const ag of archOnly){
+        if(ag.support) continue;
+        const d = dist2D(ig.gx, ig.gy, ag.gx, ag.gy);
+        if(d < bd){ bd = d; bestG = ag; }
+      }
+      if(bestG){ bestG.support = true; bestG.alert = true; bestG.tgt = ig.tgt; }
+    }
+    // 4) ordres aux membres : engagement ou retour au poste
+    for(const g of soldierGroups){
+      for(const s of g.members){
+        if(g.alert && g.tgt){
+          if(s.moving && !s.autoEngage) continue;   // en déplacement (retour à sa place, etc.) : on n'y touche pas
+          if(!s.autoEngage || s.autoEngage === 'returning'){ s.autoEngage = true; s.autoTargetId = g.tgt.id; }
+        } else if(s.autoEngage && s.autoEngage !== 'returning'){
           s.autoEngage = 'returning'; s.autoTargetId = null;
           s.tx = s.guardX; s.ty = s.guardY; s.moving = true;
-        } else if(dist2D(s.x, s.y, t.x, t.y) > s.range * TILE){
-          s.tx = t.x; s.ty = t.y; s.moving = true;   // continue de suivre sa cible tant qu'elle bouge
         }
+      }
+    }
+  }
+
+  function updateSoldierDefense(now){
+    if(now - groupsAt >= GROUP_TICK_MS){ groupsAt = now; evaluateSoldierGroups(); }
+    for(const s of soldiers){
+      if(!s.autoEngage || s.autoEngage === 'returning') continue;
+      const g = s._grp;
+      if(!g || !g.alert || s.stance === 'tenir'){
+        s.autoEngage = 'returning'; s.autoTargetId = null;
+        s.tx = s.guardX; s.ty = s.guardY; s.moving = true;
         continue;
       }
-      if(s.moving || s.autoEngage === 'returning') continue;   // en ordre manuel ou déjà en train de rentrer
-      if(s.stance === 'tenir') continue;   // ne poursuit jamais : ne combat que ce qui vient à portée
-      if(phases > 1 && ((defIdx++ + combatFrame) % phases) !== 0) continue;
-      const best = nearestIn(enemyGrid, AGGRO_RANGE, s.guardX, s.guardY, DEFENSE_RADIUS);
-      if(best){
-        s.autoEngage = true; s.autoTargetId = best.id;
-        s.tx = best.x; s.ty = best.y; s.moving = true;
+      let t = enemyById.get(s.autoTargetId);
+      if(!t || t.hp <= 0){
+        // cible morte : le plus proche autour du soldat, sinon la cible du groupe
+        t = nearestIn(enemyGrid, AGGRO_RANGE, s.x, s.y, AGGRO_RANGE) || (g.tgt && g.tgt.hp > 0 ? g.tgt : null);
+        if(!t){ s.autoEngage = 'returning'; s.autoTargetId = null; s.tx = s.guardX; s.ty = s.guardY; s.moving = true; continue; }
+        s.autoTargetId = t.id;
       }
+      if(dist2D(s.x, s.y, t.x, t.y) > s.range * TILE){ s.tx = t.x; s.ty = t.y; s.moving = true; }
     }
   }
 
@@ -4674,6 +4798,7 @@
         fmtStartOrMove(dest.x, dest.y, selectedSoldiers);
         return;
       }
+      newTroopGroup(selectedSoldiers);
       selectedSoldiers.forEach(s=>{ s.autoEngage = null; s.autoTargetId = null; s.manualOrder = true; });
       assignFormation(selectedSoldiers, dest.x, dest.y);
       staggerRelease(selectedSoldiers, dest.x, dest.y);
@@ -5584,6 +5709,7 @@
       s.autoEngage = null; s.autoTargetId = null; s.manualOrder = true;
       made.push(s);
     }
+    newTroopGroup(made);
     b.cargo = [];
     fmtAssign(made, u.cx, u.cy, u.angle, u.shape);
     staggerRelease(made, u.cx, u.cy);
@@ -5624,6 +5750,7 @@
       for(const p of ports){ const d = Math.hypot(p.x * TILE - mx, p.y * TILE - my); if(d < bd){ bd = d; port = p; } }
     }
     const px = port.x * TILE, py = port.y * TILE, key = portKeyOf(port);
+    newTroopGroup(sel);
     for(const s of sel){ s.autoEngage = null; s.autoTargetId = null; s.manualOrder = true; }
     assignFormation(sel, px, py);
     staggerRelease(sel, px, py);
@@ -6024,6 +6151,12 @@
     }
   }
 
+  // Pose au sol : la base du sprite doit reposer sur le losange de l'empreinte (w x h cases) et non sur son centre,
+  // sinon les bâtiments de plusieurs cases semblent flotter au-dessus des tiles.
+  function groundShift(w, h, size){
+    const frontVertex = (w + h) / 2 * (TILE_H / 2);      // distance centre -> pointe avant du losange
+    return Math.max(0, frontVertex - TILE_H * 0.22 - size * 0.08);
+  }
   function drawBuilding(b, px, py, size){
     const building = b.built === false;
     ctx.save();
@@ -6389,7 +6522,7 @@
         depth: academieTile.x + academieTile.w-1 + academieTile.y + academieTile.h-1 + 0.5,
         draw: ()=>{
           const p = project(ax, ay);
-          drawBuilding({type:'academie', hp: academyHp, maxHp: ACADEMY_MAX_HP}, p.x, p.y, TILE_W*2.1);
+          drawBuilding({type:'academie', hp: academyHp, maxHp: ACADEMY_MAX_HP}, p.x, p.y + groundShift(academieTile.w, academieTile.h, TILE_W*2.1), TILE_W*2.1);
         }
       });
     }
@@ -6405,7 +6538,7 @@
         depth: b.x+w-1 + b.y+h-1 + 0.5,
         draw: ()=>{
           const p = project(cx, cy);
-          drawBuilding(b, p.x, p.y, size);
+          drawBuilding(b, p.x, p.y + groundShift(w, h, size), size);
         }
       });
     }
@@ -7202,7 +7335,7 @@
       })),
       soldiers: soldiers.map(s=>({
         id:s.id, kind:s.kind, name:s.name, hp:s.hp, hpMax:s.hpMax, dmg:s.dmg, def:s.def,
-        range:s.range, cooldown:s.cooldown, x:s.x, y:s.y, stance: s.stance || 'suivre'
+        range:s.range, cooldown:s.cooldown, x:s.x, y:s.y, stance: s.stance || 'suivre', groupId: s.groupId || 0
       })),
       trainingQueue: trainingQueue.map(q=>({ elapsed: q.start == null ? 0 : Math.min(q.duration, now-q.start), duration:q.duration })),
       soldierTrainingQueue: soldierTrainingQueue.map(q=>({ elapsed: q.start == null ? 0 : Math.min(q.duration, now-q.start), duration:q.duration, x:q.x, y:q.y, unit:q.unit })),
@@ -7360,6 +7493,7 @@
     soldiers = (data.soldiers||[]).map(s=>({
       ...s, kind:s.kind||'epeiste', selected:false, moving:false, tx:null, ty:null, lastAttack:0
     }));
+    troopGroupCounter = soldiers.reduce((m, s)=> Math.max(m, s.groupId || 0), 0);
 
     // bateaux : ceux qui étaient en mer reprennent leur patrouille, les troupes à bord sont conservées
     boats = []; boatQueue = []; selectedBoat = null; boatGridDirty = true;
