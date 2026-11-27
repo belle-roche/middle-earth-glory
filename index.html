@@ -3936,7 +3936,7 @@
         if(best){ bestD = Math.sqrt(nnD2); s._ct = best; s._ctUntil = now + 300 + Math.random()*200; }
       }
       if(best && bestD <= rangePx){
-        s.moving = false;
+        if(!(s._kite && now < s._kite)) s.moving = false;   // une archère qui recule continue de reculer en tirant
         if(now - s.lastAttack >= s.cooldown){
           s.lastAttack = now;
           dealDamage(s, best, now);
@@ -4171,7 +4171,7 @@
       if(((idx++ + soldierFrame) & 7) !== 0) continue;
       const d = Math.hypot(s.x - s.slotX, s.y - s.slotY);
       s._post = d <= 8;
-      if(d > 14 && !s.autoEngage && !(s._ct && s._ct.hp > 0 && now < s._ctUntil)){
+      if(d > 14 && !s.autoEngage && !(s._kite && now < s._kite) && !(s._ct && s._ct.hp > 0 && now < s._ctUntil)){
         // Anti-tremblement : si elle doit revenir à sa place plus de 3 fois en 10 s (place trop serrée contre ses voisines),
         // elle adopte l'endroit où la foule la pousse comme nouvelle place
         if(now - (s._rpAt || 0) > 10000){ s._rpAt = now; s._rpN = 0; }
@@ -4258,13 +4258,17 @@
     }
   }
 
-  function evaluateSoldierGroups(){
+  function evaluateSoldierGroups(now){
     rebuildSoldierGroups();
     const withInf = [], archOnly = [];
     for(const g of soldierGroups) (g.inf ? withInf : archOnly).push(g);
     // 1) un groupe avec de l'infanterie détecte à 30 cases de son poste : tout le groupe (archers compris) s'engage
+    // Hystérésis : une fois engagé, le groupe garde son aggro jusqu'à 35 cases (et au moins 2,5 s) pour ne pas avancer
+    // puis revenir quand l'ennemi oscille autour de la limite des 30 cases.
     for(const g of withInf){
-      const e = nearestEnemyWide(g.gx, g.gy, INF_AGGRO);
+      let engaged = false;
+      for(const m of g.members) if(m.autoEngage === true){ engaged = true; break; }
+      const e = nearestEnemyWide(g.gx, g.gy, engaged ? INF_AGGRO + 5*TILE : INF_AGGRO);
       if(e){ g.alert = true; g.tgt = e; }
     }
     // 2) un ennemi à 15 cases d'archers appelle l'infanterie : celle de leur propre groupe, sinon le groupe d'infanterie
@@ -4292,6 +4296,27 @@
       }
       if(bestG){ bestG.support = true; bestG.alert = true; bestG.tgt = ig.tgt; }
     }
+    // 3b) maintien minimal de l'aggro (2,5 s) tant que la dernière cible du groupe est vivante
+    for(const g of soldierGroups){
+      if(g.alert){ for(const m of g.members) m._holdUntil = now + 2500; continue; }
+      let held = null;
+      for(const m of g.members){
+        if(m._holdUntil > now && m.autoTargetId){ const t = enemyById.get(m.autoTargetId); if(t && t.hp > 0){ held = t; break; } }
+      }
+      if(held){ g.alert = true; g.tgt = held; }
+    }
+    // distance de l'infanterie du groupe à la cible : les archers restent derrière elle
+    for(const g of withInf){
+      if(!g.alert || !g.tgt) continue;
+      let fd = Infinity;
+      for(const m of g.members) if(m.kind !== 'archer'){ const d = dist2D(m.x, m.y, g.tgt.x, g.tgt.y); if(d < fd) fd = d; }
+      g.frontD = fd;
+    }
+    for(const ag of archOnly) if(ag.support && ag.tgt){
+      let fd = Infinity;
+      for(const ig of withInf) if(ig.alert && ig.tgt === ag.tgt && ig.frontD < fd) fd = ig.frontD;
+      if(fd < Infinity) ag.frontD = fd;
+    }
     // 4) ordres aux membres : engagement ou retour au poste
     for(const g of soldierGroups){
       for(const s of g.members){
@@ -4306,9 +4331,28 @@
     }
   }
 
+  // Archers : distance de sécurité. Si un ennemi passe sous KITE_SAFE (ou 70 % de leur portée), ils reculent en tirant
+  // (direction opposée à la menace, légèrement différente d'un archer à l'autre pour ne pas se tasser).
+  const KITE_SAFE = 3.0 * TILE, KITE_STEP = 2.4 * TILE;
   function updateSoldierDefense(now){
-    if(now - groupsAt >= GROUP_TICK_MS){ groupsAt = now; evaluateSoldierGroups(); }
+    if(now - groupsAt >= GROUP_TICK_MS){ groupsAt = now; evaluateSoldierGroups(now); }
     for(const s of soldiers){
+      const archer = s.kind === 'archer';
+      if(archer && s.stance !== 'tenir' && !s.manualOrder && s.hp > 0 && now >= (s._kiteAt || 0)){
+        s._kiteAt = now + 220 + (s._kiteJ || (s._kiteJ = Math.random() * 120));
+        const safe = Math.min(KITE_SAFE, s.range * TILE * 0.7);
+        const th = nearestIn(enemyGrid, AGGRO_RANGE, s.x, s.y, safe);
+        if(th){
+          let ax = s.x - th.x, ay = s.y - th.y;
+          const dd = Math.hypot(ax, ay) || 1; ax /= dd; ay /= dd;
+          const ang = ((s._kiteA || (s._kiteA = Math.random() - 0.5)) ) * 0.9;   // ± ~26° propre à chaque archer
+          const cs = Math.cos(ang), sn = Math.sin(ang);
+          const rx = ax*cs - ay*sn, ry = ax*sn + ay*cs;
+          const p = snapToWalkable(s.x + rx*KITE_STEP, s.y + ry*KITE_STEP);
+          s.tx = p.x; s.ty = p.y; s.moving = true; s._kite = now + 1200;
+          continue;
+        }
+      }
       if(!s.autoEngage || s.autoEngage === 'returning') continue;
       const g = s._grp;
       if(!g || !g.alert || s.stance === 'tenir'){
@@ -4323,7 +4367,19 @@
         if(!t){ s.autoEngage = 'returning'; s.autoTargetId = null; s.tx = s.guardX; s.ty = s.guardY; s.moving = true; continue; }
         s.autoTargetId = t.id;
       }
-      if(dist2D(s.x, s.y, t.x, t.y) > s.range * TILE){ s.tx = t.x; s.ty = t.y; s.moving = true; }
+      const d = dist2D(s.x, s.y, t.x, t.y), rangePx = s.range * TILE;
+      if(!archer){
+        if(d > rangePx){ s.tx = t.x; s.ty = t.y; s.moving = true; }
+        continue;
+      }
+      if(s._kite && now < s._kite) continue;   // en train de reculer
+      if(d <= rangePx) continue;                // à portée : elle tire (updateCombat)
+      // Les archers restent derrière l'infanterie (2 cases) et s'arrêtent à 85 % de leur portée de la cible
+      const stand = Math.max(rangePx * 0.85, g.frontD !== undefined && g.frontD < Infinity ? g.frontD + 2*TILE : 0);
+      if(d > stand){
+        const k = stand / d;
+        s.tx = t.x + (s.x - t.x) * k; s.ty = t.y + (s.y - t.y) * k; s.moving = true;
+      } else s.moving = false;   // derrière l'infanterie, hors de portée : elle attend
     }
   }
 
