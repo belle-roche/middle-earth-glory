@@ -695,6 +695,31 @@
     border:1px solid var(--border); border-radius:8px;
   }
   .mode-btn.active{ border-color:var(--gold); color:var(--parchment); background:rgba(216,174,87,.16); }
+  #menu-custom-btn{ width:100%; margin:2px 0; text-align:left; }
+  #custom-panel{ display:none; margin:2px 0 4px; padding:8px 10px; background:rgba(0,0,0,.22); border:1px solid var(--border); border-radius:8px; font-size:12.5px; color:var(--parchment-dim); }
+  #custom-panel.open{ display:block; }
+  #custom-panel .cp-row{ display:flex; align-items:center; gap:8px; margin:5px 0; }
+  #custom-panel .cp-row > span{ flex:0 0 46%; }
+  #custom-panel .cp-row input[type=range]{ flex:1 1 auto; min-width:0; accent-color:var(--gold); }
+  #custom-panel .cp-row b{ flex:0 0 52px; text-align:right; color:var(--parchment); font-weight:700; }
+  #custom-panel .cp-base{ display:flex; gap:6px; margin:6px 0 2px; }
+  #custom-panel .cp-base .mode-btn{ flex:1 1 50%; }
+  #cp-note{ margin-top:6px; font-size:11.5px; opacity:.85; line-height:1.35; }
+  #map-editor-bar{
+    position:absolute; left:50%; top:8px; transform:translateX(-50%);
+    display:none; flex-direction:column; align-items:center; gap:7px;
+    background:rgba(20,29,22,.93); border:1px solid var(--gold-dim); border-radius:12px;
+    padding:9px 12px; box-shadow:0 8px 24px rgba(0,0,0,.45); z-index:62; max-width:96%;
+    color:var(--parchment); font-size:12.5px;
+  }
+  #map-editor-bar.visible{ display:flex; }
+  #map-editor-bar .meb-row{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; }
+  #map-editor-bar .meb-btn{
+    background:rgba(0,0,0,.28); color:var(--parchment-dim); border:1px solid var(--border);
+    border-radius:8px; padding:6px 10px; font-size:12.5px; font-family:inherit; cursor:pointer; min-width:34px;
+  }
+  #map-editor-bar .meb-btn.active{ border-color:var(--gold); color:var(--parchment); background:rgba(216,174,87,.2); }
+  #meb-done{ background:var(--success); border:1px solid #6ba25b; color:#fff; font-weight:700; padding:7px 16px; }
   #pvp-panel{ position:fixed; top:70px; left:8px; z-index:45; width:214px; background:linear-gradient(180deg,var(--panel-2),var(--panel)); border:1px solid var(--border); border-radius:10px; color:var(--parchment); font-size:12px; box-shadow:0 6px 18px rgba(0,0,0,.45); }
   #pvp-head{ display:flex; justify-content:space-between; align-items:center; padding:7px 10px; font-weight:700; color:var(--gold); }
   #pvp-fold{ background:none; border:1px solid var(--border); color:var(--parchment); border-radius:6px; width:24px; height:22px; cursor:pointer; }
@@ -1046,6 +1071,17 @@
         <button id="mode-ai-btn" class="mode-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-ia"/></svg> Contre l'IA</button>
         <button id="mode-pvp-btn" class="mode-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-stade"/></svg> Terrain PvP</button>
       </div>
+      <button id="menu-custom-btn" class="mode-btn" type="button">☐ Créer ma map et régler les paramètres (solo)</button>
+      <div id="custom-panel">
+        <label class="cp-row"><span>Durée entre les vagues</span><input id="cp-wavemin" type="range" min="1" max="15" step="1" value="5"><b id="cp-wavemin-v">5 min</b></label>
+        <label class="cp-row"><span>Multiplicateur de vague</span><input id="cp-wavemult" type="range" min="0.25" max="5" step="0.25" value="1"><b id="cp-wavemult-v">×1</b></label>
+        <label class="cp-row"><span>Vitesse de récolte</span><input id="cp-harvest" type="range" min="0.5" max="5" step="0.25" value="1"><b id="cp-harvest-v">×1</b></label>
+        <label class="cp-row"><span>Quantité par ressource</span><input id="cp-resamount" type="range" min="0.25" max="5" step="0.25" value="1"><b id="cp-resamount-v">×1</b></label>
+        <label class="cp-row"><span>Nombre de gisements</span><input id="cp-rescount" type="range" min="0.25" max="3" step="0.25" value="1"><b id="cp-rescount-v">×1</b></label>
+        <div class="cp-row"><span>Carte de départ</span></div>
+        <div class="cp-base"><button id="cp-base-empty" class="mode-btn active" type="button">Vide</button><button id="cp-base-random" class="mode-btn" type="button">Aléatoire</button></div>
+        <div id="cp-note">Après « Commencer », tu dessines ta map (eau, arbres, minerais), puis tu poses ton Académie. Les vagues apparaissent toujours loin de l'Académie, sur la terre ferme.</div>
+      </div>
       <button id="menu-perf" class="mode-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-stats"/></svg> Compteur FPS / profil : non (touche F3 en jeu)</button>
       <button id="menu-start" class="menu-btn" disabled>Chargement…</button>
       <a id="menu-discord" class="menu-btn" href="#" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg> Rejoindre le Discord</a>
@@ -1130,6 +1166,24 @@
     <div id="troops-btn" title="Former des troupes"><svg class="ico" aria-hidden="true"><use href="#i-epees"/></svg></div>
     <div id="cancel-btn">Annuler</div>
     <div id="boat-bar"></div>
+    <div id="map-editor-bar">
+      <div class="meb-row" id="meb-tools">
+        <button type="button" class="meb-btn active" data-tool="water">Eau</button>
+        <button type="button" class="meb-btn" data-tool="forest">Arbres</button>
+        <button type="button" class="meb-btn" data-tool="gold">Or</button>
+        <button type="button" class="meb-btn" data-tool="berries">Baies</button>
+        <button type="button" class="meb-btn" data-tool="stone">Pierre</button>
+        <button type="button" class="meb-btn" data-tool="erase">Gomme</button>
+        <button type="button" class="meb-btn" data-tool="eraseWater">Gomme eau</button>
+        <button type="button" class="meb-btn" data-tool="pan">Déplacer</button>
+      </div>
+      <div class="meb-row" id="meb-sizes"><span>Pinceau :</span></div>
+      <div class="meb-row">
+        <button type="button" class="meb-btn" id="meb-clear">Tout effacer</button>
+        <button type="button" class="meb-btn" id="meb-random">Carte aléatoire</button>
+        <button type="button" class="meb-btn" id="meb-done">Terminer →</button>
+      </div>
+    </div>
     <div id="academy-placement-bar">
       <div id="apb-text"><svg class="ico" aria-hidden="true"><use href="#i-academie"/></svg> Choisis l'emplacement de ton Académie, puis valide</div>
       <button type="button" id="apb-confirm">Fonder ici</button>
@@ -1313,6 +1367,9 @@
   const TILE = 32;
   const MAP_W = 346, MAP_H = 346;           // ~3x la surface de l'ancienne carte 200 x 200
   const MAP_SCALE = (MAP_W * MAP_H) / (200 * 200);   // pour garder la même densité de ressources, camps, etc.
+  // Paramètres de jeu réglables depuis le menu (onglet « Créer ma map »)
+  const GP_DEFAULT = {waveMin: 5, waveMult: 1, harvest: 1, resAmount: 1, resCount: 1};
+  const GP = {...GP_DEFAULT};
   const GATHER_RATE = 0.4; // ressource / sec / villageois (1 unité toutes les 2.5s)
   const VILLAGER_SPEED = 70; // px/sec
   const SOLDIER_SPEED = 90; // px/sec
@@ -1459,7 +1516,7 @@
   function forgeBonus(key){ const l = forgeLevels[key]||0; const u = FORGE_UPGRADES[key]; return (l && u) ? u.levels[l].bonus : 0; }
   const forgeAtkMult   = ()=> 1 + forgeBonus('attaque');
   const forgeDefBonus  = ()=> forgeBonus('armure');
-  const gatherRate     = ()=> GATHER_RATE * (1 + forgeBonus('recolte'));
+  const gatherRate     = ()=> GATHER_RATE * GP.harvest * (1 + forgeBonus('recolte'));
   const forgeSpeedMult = ()=> 1 + forgeBonus('vitesse');       // vitesse des soldats
   const forgeBuildMult = ()=> 1 - forgeBonus('batisseurs');    // durée de construction
   const forgeTrainMult = ()=> 1 - forgeBonus('recrutement');   // durée de formation (villageois, troupes)
@@ -2221,6 +2278,7 @@
             if(dx > minD || dx < -minD || dy > minD || dy < -minD) continue;   // rejet rapide sans racine
             let d = Math.sqrt(dx*dx + dy*dy);
             if(d >= minD) continue;
+            if(u.state === 'engaging' && v.state === 'engaging') continue;   // deux troupes en marche se traversent : sinon elles se repoussent exactement à la vitesse de marche et la colonne reste bloquée sur place
             if(d < 0.01){ const ang = Math.random() * Math.PI * 2; dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
             const push = Math.min((minD - d) * 0.5, maxPush);
             const nx = dx / d * push, ny = dy / d * push;
@@ -2245,7 +2303,7 @@
     const nx = u.x + dx, ny = u.y + dy;
     if(!standClear(nx, ny)) return;
     u.x = nx; u.y = ny;
-    if(u.slotX !== undefined){ u.slotX = nx; u.slotY = ny; }
+    if(u.slotX !== undefined && !u.autoEngage && !(u._kite && performance.now() < u._kite)){ u.slotX = nx; u.slotY = ny; }   // en combat / en recul : la place ne suit pas
   }
   function settleIdleSoldiers(dt, phase, phases){
     stList.length = 0;
@@ -3059,11 +3117,11 @@
     if(gameMode === 'ai') initAiOpponent();
 
     // or, baies et pierre d'abord (pour qu'ils trouvent de la place), puis les forêts remplissent le reste
-    for(let i=0;i<Math.round(40*MAP_SCALE);i++) placeCluster(map,'gold',150,6,{x:acx,y:acy});
-    for(let i=0;i<Math.round(54*MAP_SCALE);i++) placeCluster(map,'berries',170,8,{x:acx,y:acy});
-    for(let i=0;i<Math.round(40*MAP_SCALE);i++) placeCluster(map,'stone',160,7,{x:acx,y:acy});
-    for(let i=0;i<Math.round(515*MAP_SCALE);i++) placeCluster(map,'forest',200,14,{x:acx,y:acy});  // grands massifs
-    for(let i=0;i<Math.round(370*MAP_SCALE);i++) placeCluster(map,'forest',200,4,{x:acx,y:acy});   // petits bosquets
+    for(let i=0;i<Math.round(40*MAP_SCALE*GP.resCount);i++) placeCluster(map,'gold',Math.round(150*GP.resAmount),6,{x:acx,y:acy});
+    for(let i=0;i<Math.round(54*MAP_SCALE*GP.resCount);i++) placeCluster(map,'berries',Math.round(170*GP.resAmount),8,{x:acx,y:acy});
+    for(let i=0;i<Math.round(40*MAP_SCALE*GP.resCount);i++) placeCluster(map,'stone',Math.round(160*GP.resAmount),7,{x:acx,y:acy});
+    for(let i=0;i<Math.round(515*MAP_SCALE*GP.resCount);i++) placeCluster(map,'forest',Math.round(200*GP.resAmount),14,{x:acx,y:acy});  // grands massifs
+    for(let i=0;i<Math.round(370*MAP_SCALE*GP.resCount);i++) placeCluster(map,'forest',Math.round(200*GP.resAmount),4,{x:acx,y:acy});   // petits bosquets
 
     // les arbres bloquent : on dégage la base et on relie toutes les zones de terre
     rebuildWalkGrid();
@@ -3310,7 +3368,8 @@
   const STRUCT_DAMAGE_FACTOR = 0.4;          // les ennemis abîment les bâtiments moins vite que les unités
   let academyHp = ACADEMY_MAX_HP;
   let gameOver = false;
-  const WAVE_INTERVAL = 5 * 60 * 1000;       // une vague toutes les 5 minutes, à partir de l'Âge 2
+  const waveInterval = ()=> Math.max(10000, GP.waveMin * 60 * 1000);   // une vague toutes les 5 minutes (réglable), à partir de l'Âge 2
+  const WAVE_MAX = 3000;                     // plafond de troupes par vague : ensuite elles gagnent en puissance
   const WAVE_BASE = 10, WAVE_GROWTH = 1.2;   // 10 troupes, puis +20 % à chaque vague
   let waveNumber = 0, waveNextAt = null, waveSize = 0;
   const CAPTURE_TIME = 4000;                 // temps pour capturer un camp sans défenseurs
@@ -3407,8 +3466,43 @@
     }
     return waveCands;
   }
+  // ---- Escouades : une vague est découpée en escouades (~50 troupes, guerriers devant / archers derrière) qui avancent
+  // groupées, se préviennent quand l'une est au contact, et dont les archers gardent leurs distances.
+  const waveSquads = new Map(), squadAlert = new Map();
+  let squadsAt = -1e9, waveSquadCounter = 0;
+  const SQ_SLACK = 4 * TILE;      // un guerrier ne s'éloigne pas de plus de 4 cases devant le gros de son escouade
+  const SQ_BEHIND = 3 * TILE;     // les archers restent au moins 3 cases derrière les guerriers de tête
+  function evalWaveSquads(now){
+    squadsAt = now; waveSquads.clear();
+    for(const e of enemyTroops){
+      if(!e.wave || !e.sq || e.hp <= 0){ e._q = null; continue; }
+      let q = waveSquads.get(e.sq);
+      if(!q){ q = {id: e.sq, n: 0, sx: 0, sy: 0, front: Infinity, sum: 0, obj: null, cx: 0, cy: 0, med: 0}; waveSquads.set(e.sq, q); }
+      q.n++; q.sx += e.x; q.sy += e.y; e._q = q;
+    }
+    const cands = getWaveCands(now);
+    for(const q of waveSquads.values()){
+      q.cx = q.sx / q.n; q.cy = q.sy / q.n;
+      let bd = Infinity;
+      for(const cd of cands){
+        if(cd.t !== 'academy' && !(cd.t.hp > 0)) continue;
+        const d = dist2D(q.cx, q.cy, cd.c.x, cd.c.y);
+        if(d < bd){ bd = d; q.obj = cd; }
+      }
+    }
+    for(const e of enemyTroops){
+      const q = e._q; if(!q || !q.obj) continue;
+      const d = dist2D(e.x, e.y, q.obj.c.x, q.obj.c.y);
+      q.sum += d;
+      if(e.kind !== 'archer' && d < q.front) q.front = d;
+    }
+    for(const q of waveSquads.values()){ q.med = q.sum / q.n; if(q.front === Infinity) q.front = -1e9; }
+    for(const [id, st] of squadAlert) if(!waveSquads.has(id)) squadAlert.delete(id);
+  }
+
+  const E_KITE_SAFE = 3 * TILE, E_KITE_STEP = 2.4 * TILE;
   function updateWaveTroop(e, dt, now){
-    if(e._delay > 0){ e._delay -= dt; return; }   // départ échelonné de la vague
+    const q = e._q, archer = e.kind === 'archer';
     if(!e._think || now >= e._think){
       e._think = now + 400 + Math.random()*200;
       let best = null, bd = Infinity;
@@ -3418,18 +3512,43 @@
         const d = dist2D(e.x, e.y, v.x, v.y);
         if(d < AGGRO_RANGE && d < bd){ bd = d; best = {kind:'unit', ref:v}; }
       }
+      if(q){
+        if(best){ squadAlert.set(q.id, {until: now + 3500, tgt: best.ref}); }   // une troupe au contact prévient toute l'escouade
+        else {
+          const st = squadAlert.get(q.id);
+          if(st && st.until > now && st.tgt && st.tgt.hp > 0 && dist2D(e.x, e.y, st.tgt.x, st.tgt.y) < 22 * TILE) best = {kind:'unit', ref: st.tgt};
+        }
+      }
       if(!best){
-        // toute troupe en vague vise l'Académie et les bâtiments du joueur — jamais ceux du royaume rival
-        for(const cd of getWaveCands(now)){
-          if(cd.t !== 'academy' && !(cd.t.hp > 0)) continue;
-          const d = dist2D(e.x, e.y, cd.c.x, cd.c.y);
-          if(d < bd){ bd = d; best = {kind:'struct', ref:cd.t}; }
+        if(q && q.obj && (q.obj.t === 'academy' || q.obj.t.hp > 0)) best = {kind:'struct', ref:q.obj.t};
+        else {
+          // toute troupe en vague vise l'Académie et les bâtiments du joueur — jamais ceux du royaume rival
+          for(const cd of getWaveCands(now)){
+            if(cd.t !== 'academy' && !(cd.t.hp > 0)) continue;
+            const d = dist2D(e.x, e.y, cd.c.x, cd.c.y);
+            if(d < bd){ bd = d; best = {kind:'struct', ref:cd.t}; }
+          }
         }
       }
       e._tg = best;
     }
+    // Archers : distance de sécurité (ils reculent en tirant si un soldat s'approche trop)
+    let retreating = false;
+    if(archer){
+      if(now >= (e._kiteAt || 0)){
+        e._kiteAt = now + 220 + (e._kiteJ || (e._kiteJ = Math.random() * 120));
+        const th = nearestIn(soldierGrid, AGGRO_RANGE, e.x, e.y, Math.min(E_KITE_SAFE, e.range * TILE * 0.7));
+        if(th){
+          let ax = e.x - th.x, ay = e.y - th.y; const dd = Math.hypot(ax, ay) || 1; ax /= dd; ay /= dd;
+          const ang = (e._kiteA || (e._kiteA = Math.random() - 0.5)) * 0.9, cs = Math.cos(ang), sn = Math.sin(ang);
+          const p = snapToWalkable(e.x + (ax*cs - ay*sn) * E_KITE_STEP, e.y + (ax*sn + ay*cs) * E_KITE_STEP);
+          e._kx = p.x; e._ky = p.y; e._kite = now + 1100;
+        }
+      }
+      if(e._kite && now < e._kite){ retreating = true; e.tx = e._kx; e.ty = e._ky; moveUnit(e, ENEMY_SPEED, dt); e._stuck = false; }
+    }
     const tg = e._tg;
-    if(!tg){ e.state = 'idle'; return; }
+    if(!tg){ if(!retreating) e.state = 'idle'; return; }
     let tx, ty, reach;
     if(tg.kind === 'unit'){
       if(tg.ref.hp <= 0){ e._think = 0; return; }
@@ -3451,11 +3570,110 @@
           if(e.range > 1.8) projectiles.push({ x1:e.x, y1:e.y, x2:tx, y2:ty, start:now, duration:220 });
         }
       }
-    } else {
+    } else if(!retreating){
+      // En marche (cible = bâtiment) : on reste groupé. Guerrier : pas plus de 4 cases devant l'escouade. Archer : derrière les guerriers de tête.
+      if(q && tg.kind === 'struct'){
+        const dObj = q.obj && q.obj.t === tg.ref ? d : dist2D(e.x, e.y, q.obj.c.x, q.obj.c.y);
+        const mustWait = q.n >= 5 && (archer ? (q.front > -1e8 && dObj < q.front + SQ_BEHIND) : (dObj < q.med - SQ_SLACK));
+        if(mustWait && !(e._noWait > now)){
+          if(!e._waitSince) e._waitSince = now;
+          if(now - e._waitSince < 2500){ e.state = 'idle'; return; }
+          e._noWait = now + 6000; e._waitSince = 0;   // a assez attendu : elle repart (jamais de blocage de toute l'escouade)
+        } else if(!mustWait) e._waitSince = 0;
+      }
       e.state = 'engaging';
       e.tx = tx; e.ty = ty;
       moveUnit(e, ENEMY_SPEED, dt); e._stuck = false;
     }
+  }
+
+  // Point d'apparition d'une vague : le plus loin possible de l'Académie (« l'autre bout de la carte »), sur la même terre,
+  // à l'écart des bords et jamais dans l'eau ni dans une forêt. Les troupes sont réparties sur des cases libres alentour.
+  const WAVE_EDGE_MARGIN = 24;
+  function pickWaveSpawn(){
+    const M = WAVE_EDGE_MARGIN, lab = walkLabelArr;
+    const ax = academieTile.x + 1, ay = academieTile.y + 1;
+    const main = lab[Math.floor(ay)*MAP_W + Math.floor(ax)];
+    const list = [];
+    for(let y = M; y < MAP_H - M; y += 3) for(let x = M; x < MAP_W - M; x += 3){
+      const i = y*MAP_W + x;
+      if(walkGrid[i] !== 1 || lab[i] !== main) continue;
+      list.push({x, y, d: Math.hypot(x - ax, y - ay)});
+    }
+    list.sort((a, b) => b.d - a.d);
+    const room = (c)=>{ let k = 0; for(let dy = -5; dy <= 5; dy++) for(let dx = -5; dx <= 5; dx++){ const i = (c.y+dy)*MAP_W + c.x + dx; if(walkGrid[i] === 1 && lab[i] === main) k++; } return k >= 70; };
+    const good = [];
+    const minD = list.length ? list[0].d * 0.85 : 0;   // n'importe où dans le dernier ~15 % de distance (pas toujours le même coin)
+    for(const c of list){ if(c.d < minD) break; if(room(c)){ good.push(c); if(good.length >= 60) break; } }
+    if(good.length) return good[Math.floor(Math.random() * good.length)];
+    return list.length ? list[0] : {x: Math.max(M, Math.min(MAP_W - M, ax + 30)), y: Math.max(M, Math.min(MAP_H - M, ay)), d: 30};
+  }
+
+  function launchWave(now){
+    waveNumber++;
+    const mult = GP.waveMult;
+    const raw = WAVE_BASE * Math.pow(WAVE_GROWTH, waveNumber - 1) * mult;
+    let n = Math.min(WAVE_MAX, Math.round(raw));
+    // Puissance : +6 % de vie / dégâts par vague, puis +10 % de plus par vague une fois le plafond de troupes atteint
+    const capWave = Math.max(1, Math.ceil(Math.log(WAVE_MAX / (WAVE_BASE * mult)) / Math.log(WAVE_GROWTH)) + 1);
+    const pwr = 1 + 0.06 * (waveNumber - 1) + 0.10 * Math.max(0, waveNumber - capWave);
+    const seed = pickWaveSpawn();
+    const lab = walkLabelArr, main = lab[seed.y*MAP_W + seed.x];
+    // cases libres autour du point d'apparition (parcours en largeur), à l'écart des bords
+    // une troupe par case (la séparation des troupes est de 30 px : plus serré, elles se repoussent et restent sur place)
+    let dens = 1;
+    const tiles = [], seen = new Set([seed.y*MAP_W + seed.x]), queue = [seed.y*MAP_W + seed.x];
+    const lim = WAVE_EDGE_MARGIN - 4;
+    for(let qi = 0; qi < queue.length && tiles.length < n + 8; qi++){
+      const c = queue[qi], cx = c % MAP_W, cy = (c / MAP_W) | 0;
+      tiles.push(c);
+      for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const nx = cx + dx, ny = cy + dy;
+        if(nx < lim || ny < lim || nx >= MAP_W - lim || ny >= MAP_H - lim) continue;
+        const ni = ny*MAP_W + nx;
+        if(seen.has(ni) || walkGrid[ni] !== 1 || lab[ni] !== main) continue;
+        if(Math.hypot(nx - seed.x, ny - seed.y) > 70) continue;
+        seen.add(ni); queue.push(ni);
+      }
+    }
+    while(dens < 4 && n > tiles.length * dens) dens++;   // pas assez de place : on resserre un peu
+    n = Math.min(n, tiles.length * dens);
+    waveSize = n;
+    // positions : dens points par case, en grille régulière
+    const side = Math.ceil(Math.sqrt(dens));
+    const pos = [];
+    for(const c of tiles){
+      const cx = c % MAP_W, cy = (c / MAP_W) | 0;
+      for(let k = 0; k < dens; k++){
+        const gx = k % side, gy = (k / side) | 0;
+        pos.push({x: (cx + (gx + 0.5) / side) * TILE, y: (cy + (gy + 0.5) / side) * TILE, tile: c});
+      }
+    }
+    pos.length = Math.min(pos.length, n);
+    // escouades : blocs de ~50 troupes contiguës ; devant (côté Académie) les guerriers, derrière les archers
+    const acx = (academieTile.x + 1) * TILE, acy = (academieTile.y + 1) * TILE;
+    let dx = acx - seed.x * TILE, dy = acy - seed.y * TILE; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+    const SQ = 50;
+    for(let i = 0; i < pos.length; i += SQ){
+      const blk = pos.slice(i, i + SQ);
+      blk.sort((a, b) => (b.x*dx + b.y*dy) - (a.x*dx + a.y*dy));
+      const sq = ++waveSquadCounter, nw = Math.ceil(blk.length * 0.6);
+      blk.forEach((p, j) => {
+        const kind = j < nw ? 'warrior' : 'archer';
+        const table = ENEMY_UNIT_LEVELS[kind], lvl = table[currentAge] || table[2];
+        enemyTroopCounter++;
+        const hp = Math.round(lvl.hp * pwr);
+        enemyTroops.push({
+          id: 'e' + Math.random().toString(36).slice(2,8), kind,
+          name: lvl.name + ' ' + enemyTroopCounter,
+          hp, hpMax: hp, dmg: Math.round(lvl.dmg * pwr * 10) / 10, def: lvl.def + Math.floor((waveNumber - 1) / 8),
+          range: lvl.range, cooldown: lvl.cooldown,
+          x: p.x, y: p.y, homeX: p.x, homeY: p.y,
+          state: 'idle', targetId: null, lastAttack: 0, campKey: null, wave: true, sq
+        });
+      });
+    }
+    showToast(ICO('avertir')+' Vague ' + waveNumber + ' : ' + pos.length + ' ennemis arrivent par ' + compassFromBase(seed.x, seed.y) + ' !');
   }
 
   const COMPASS = ['l’est','le sud-est','le sud','le sud-ouest','l’ouest','le nord-ouest','le nord','le nord-est'];
@@ -3466,42 +3684,12 @@
     return COMPASS[((Math.round(ang / (Math.PI/4)) % 8) + 8) % 8];
   }
 
-  function randomEdgePoint(){
-    const {label} = labelWalkable();
-    const main = label[Math.floor(academieTile.y)*MAP_W + Math.floor(academieTile.x)];
-    for(let i = 0; i < 400; i++){
-      const side = Math.floor(Math.random()*4), u = 6 + Math.floor(Math.random()*(MAP_W-12)), e = 4 + Math.floor(Math.random()*5);
-      const x = side === 0 ? u : side === 1 ? MAP_W-1-e : side === 2 ? u : e;
-      const y = side === 0 ? e : side === 1 ? u : side === 2 ? MAP_H-1-e : u;
-      if(label[y*MAP_W + x] === main && Math.hypot(x - academieTile.x, y - academieTile.y) > 40) return {x, y};
-    }
-    return {x: 8, y: 8};
-  }
-
-  function launchWave(now){
-    waveNumber++;
-    const n = Math.round(WAVE_BASE * Math.pow(WAVE_GROWTH, waveNumber - 1));
-    waveSize = n;
-    const camps = enemyCamps.filter(c => c.owner !== 'player');
-    const origin = camps.length ? camps[Math.floor(Math.random()*camps.length)] : randomEdgePoint();
-    const warriors = Math.ceil(n * 0.6);
-    for(let i = 0; i < n; i++){
-      spawnEnemyTroop({x: origin.x, y: origin.y}, i < warriors ? 'warrior' : 'archer', i, n);
-      const e = enemyTroops[enemyTroops.length - 1];
-      const p = snapToWalkable(e.x, e.y);
-      e.x = p.x; e.y = p.y;
-      e.wave = true; e.campKey = null;
-      e._delay = i / Math.max(1, n - 1) * Math.min(8, n * 0.015);   // la vague se met en marche progressivement
-    }
-    showToast(ICO('avertir')+' Vague ' + waveNumber + ' : ' + n + ' ennemis arrivent par ' + compassFromBase(origin.x, origin.y) + ' !');
-  }
-
   function updateWaves(now){
     if(currentAge < 2 || gameOver || gameMode === 'pvp') return;
-    if(waveNextAt == null) waveNextAt = now + WAVE_INTERVAL;
+    if(waveNextAt == null) waveNextAt = now + waveInterval();
     if(now >= waveNextAt){
       launchWave(now);
-      waveNextAt = now + WAVE_INTERVAL;
+      waveNextAt = now + waveInterval();
     }
   }
 
@@ -3864,6 +4052,7 @@
     // --- Troupes ennemies : agressent les soldats du joueur à moins de 8 tiles ---
     // Grosse bataille : les unités sans cible ne cherchent qu'une image sur deux (latence invisible)
     combatFrame++;
+    if(now - squadsAt >= 400) evalWaveSquads(now);
     const bigBattle = soldiers.length + enemyTroops.length > 1500;
     let enemyScanIdx = 0;
     // Plus de 2500 ennemis : une troupe en vague sur deux est mise à jour par image (avec un pas de temps doublé)
@@ -4148,7 +4337,7 @@
         const arrived = moveUnit(s, SOLDIER_SPEED * forgeSpeedMult(), dt, 2), wasStuck = s._stuck;
         if(arrived){
           s._stuck = false; s.moving = false; s._arrWait = 0;
-          if(wasStuck && s.slotX !== undefined){ s.slotX = s.x; s.slotY = s.y; }   // place inaccessible : on garde l'endroit actuel
+          if(wasStuck && s.slotX !== undefined && !s.autoEngage){ s.slotX = s.x; s.slotY = s.y; }   // place inaccessible : on garde l'endroit actuel (jamais en plein engagement : sinon la « place » devient le champ de bataille et la troupe y retourne après le combat)
           if(s.manualOrder){
             s.manualOrder = false;
             s.guardX = s.slotX !== undefined ? s.slotX : s.x; s.guardY = s.slotY !== undefined ? s.slotY : s.y;
@@ -4171,7 +4360,7 @@
       if(((idx++ + soldierFrame) & 7) !== 0) continue;
       const d = Math.hypot(s.x - s.slotX, s.y - s.slotY);
       s._post = d <= 8;
-      if(d > 14 && !s.autoEngage && !(s._kite && now < s._kite) && !(s._ct && s._ct.hp > 0 && now < s._ctUntil)){
+      if(d > 14 && !s.autoEngage && !(s._grp && s._grp.alert) && !(s._kite && now < s._kite) && !(s.kind === 'archer' && nearestIn(enemyGrid, AGGRO_RANGE, s.slotX, s.slotY, s.range * TILE + 2*TILE)) && !(s._ct && s._ct.hp > 0 && now < s._ctUntil)){
         // Anti-tremblement : si elle doit revenir à sa place plus de 3 fois en 10 s (place trop serrée contre ses voisines),
         // elle adopte l'endroit où la foule la pousse comme nouvelle place
         if(now - (s._rpAt || 0) > 10000){ s._rpAt = now; s._rpN = 0; }
@@ -4179,6 +4368,31 @@
         else { s.tx = s.slotX; s.ty = s.slotY; s.moving = true; }   // poussée hors de sa place : elle y retourne
       }
     }
+  }
+
+  // Filet de sécurité : une troupe (à toi ou ennemie) qui se retrouve dans l'eau, dans une forêt ou trop près du bord
+  // de la carte (poussée par la foule, apparition…) est ramenée sur la case libre la plus proche. Une tranche par image.
+  const EDGE_KEEP = 1.5 * TILE;
+  let sanitizeIdx = 0;
+  function sanitizeUnits(){
+    const all = [soldiers, enemyTroops];
+    for(const arr of all){
+      const n = arr.length; if(!n) continue;
+      const slice = Math.max(40, Math.ceil(n / 20));
+      const start = (sanitizeIdx * slice) % n;
+      for(let k = 0; k < slice && k < n; k++){
+        const u = arr[(start + k) % n];
+        if(u.hp <= 0) continue;
+        let x = u.x, y = u.y, bad = false;
+        if(x < EDGE_KEEP){ x = EDGE_KEEP; bad = true; } else if(x > MAP_W*TILE - EDGE_KEEP){ x = MAP_W*TILE - EDGE_KEEP; bad = true; }
+        if(y < EDGE_KEEP){ y = EDGE_KEEP; bad = true; } else if(y > MAP_H*TILE - EDGE_KEEP){ y = MAP_H*TILE - EDGE_KEEP; bad = true; }
+        if(!isWalkablePx(x, y) && !isWalkablePx(x - 9, y) && !isWalkablePx(x + 9, y) && !isWalkablePx(x, y - 9) && !isWalkablePx(x, y + 9)){
+          const p = snapToWalkable(x, y); x = p.x; y = p.y; bad = true;   // vraiment dans l'eau / une forêt (un simple frôlement de bord en marche ne compte pas)
+        }
+        if(bad){ u.x = x; u.y = y; if(u._path){ u._path = null; u._pk = null; } }
+      }
+    }
+    sanitizeIdx++;
   }
 
   /* ================= DÉFENSE AUTOMATIQUE DES SOLDATS (PAR GROUPES) ================= */
@@ -4435,7 +4649,7 @@
     if(currentAge >= 2 && waveNextAt != null && !gameOver){
       const remaining = Math.max(0, waveNextAt - now);
       const mm = Math.floor(remaining / 60000), ss = Math.floor((remaining % 60000) / 1000);
-      rows.push({key:'waveNext', label:ICO('armure')+' Vague ' + (waveNumber + 1) + ' dans ' + mm + ':' + String(ss).padStart(2, '0'), pct: 1 - remaining / WAVE_INTERVAL});
+      rows.push({key:'waveNext', label:ICO('armure')+' Vague ' + (waveNumber + 1) + ' dans ' + mm + ':' + String(ss).padStart(2, '0'), pct: 1 - remaining / waveInterval()});
     }
     let waveAlive = 0;
     for(const e of enemyTroops) if(e.wave) waveAlive++;
@@ -4910,6 +5124,14 @@
   canvas.addEventListener('pointerdown', (e)=>{
     try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
     activePointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    if(mapEditor.active){
+      if(activePointers.size >= 2) mapEditor.painting = null;
+      else if(mapEditor.tool !== 'pan'){
+        mapEditor.painting = e.pointerId; mapEditor.last = null; mapEditor.variant = Math.floor(Math.random() * 18);
+        editorPaintAt(e);
+        return;
+      }
+    }
     if(selectedBuilding || placingAcademy){
       // en pose de bâtiment (ou placement de l'Académie) : comportement immédiat, pas de glisser-caméra
       tapCandidate = null;
@@ -4941,6 +5163,11 @@
   });
 
   canvas.addEventListener('pointermove', (e)=>{
+    if(mapEditor.active && mapEditor.painting === e.pointerId && activePointers.size === 1){
+      activePointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+      editorPaintAt(e);
+      return;
+    }
     if(selectedBuilding || placingAcademy){
       const rect = canvas.getBoundingClientRect();
       const {x: px, y: py} = toUnzoomed(e.clientX-rect.left, e.clientY-rect.top);
@@ -5020,6 +5247,7 @@
 
   function endCanvasPointer(e){
     activePointers.delete(e.pointerId);
+    if(mapEditor.painting === e.pointerId){ mapEditor.painting = null; mapEditor.last = null; editorFlush(true); return; }
     if(fmtDrag && fmtDrag.id === e.pointerId){ fmtDrag = null; return; }
     if(activePointers.size < 2) pinchStartDist = 0;
     if(boxSelectDrag && boxSelectDrag.id === e.pointerId){
@@ -7313,6 +7541,7 @@
     const pf2 = performance.now();
     perfSub.grid = pc1 - pc0; perfSub.def = pc2 - pc1; perfSub.fight = pf2 - pc2;
     separationStep(dt);
+    sanitizeUnits();
     const pf3 = performance.now();
     if(walkLabelDirty && now - lastRelabel > 6000){ relabelWalk(); lastRelabel = now; }
     updateBuildings(now);
@@ -7374,7 +7603,7 @@
       rivers: encodeRivers(),
       fords: encodeFords(),
       resourceTiles: resTiles,
-      troopsX3: true, academyHp, waveNumber, waveSize,
+      troopsX3: true, academyHp, waveNumber, waveSize, params: {...GP},
       waveRemaining: waveNextAt == null ? null : Math.max(0, waveNextAt - now),
       buildings: buildings.map(b=>({x:b.x, y:b.y, w:b.w, h:b.h, type:b.type, hp:b.hp, owner: b.owner || null,
         built: b.built !== false, buildElapsed: b.built === false ? Math.min(b.buildDuration, now - b.buildStart) : 0})),
@@ -7406,7 +7635,7 @@
       enemyTroops: enemyTroops.map(e=>({
         id:e.id, kind:e.kind, name:e.name, hp:e.hp, hpMax:e.hpMax, dmg:e.dmg, def:e.def,
         range:e.range, cooldown:e.cooldown, x:e.x, y:e.y, homeX:e.homeX, homeY:e.homeY,
-        wave: !!e.wave, campKey: e.campKey || null, owner: e.owner || null
+        wave: !!e.wave, campKey: e.campKey || null, owner: e.owner || null, sq: e.sq || 0
       }))
     };
   }
@@ -7468,6 +7697,7 @@
   }
 
   function deserializeGame(data){
+    Object.assign(GP, GP_DEFAULT, data.params || {});
     map = emptyMap();
     for(let y=0;y<MAP_H;y++){
       for(let x=0;x<MAP_W;x++) map[y][x].groundVariant = 2;
@@ -7572,6 +7802,7 @@
     enemyTroops = (data.enemyTroops||[]).map(e=>({
       ...e, state:'idle', targetId:null, lastAttack:0
     }));
+    waveSquadCounter = enemyTroops.reduce((m, e)=> Math.max(m, e.sq || 0), 0);
     // anciennes sauvegardes : rattache chaque défenseur à son camp
     for(const e of enemyTroops){
       if(e.wave || e.campKey) continue;
@@ -7659,7 +7890,7 @@
     refreshBottomBarSelection();
   }
 
-  function init(saveData){
+  function init(saveData, opts){
     if(saveData){
       deserializeGame(saveData);
       resizeCanvas();
@@ -7668,11 +7899,12 @@
       if(gameMode === 'pvp') startPvp(true);
       requestAnimationFrame(loop);
     } else {
-      generateMap();
+      if(opts && opts.emptyMap) generateEmptyMap(); else generateMap();
       resizeCanvas();
       centerCameraOnAcademy();
       requestAnimationFrame(loop);
       if(gameMode === 'pvp') startPvp(false);
+      else if(opts && opts.editor) openMapEditor();   // « Créer ma map » : on dessine d'abord, puis on pose l'Académie
       else beginAcademyPlacement();   // le joueur choisit son emplacement avant que la partie démarre vraiment
     }
   }
@@ -7807,8 +8039,7 @@
         id: enemyTroopCounter, kind, name: lvl.name, hp: lvl.hp, hpMax: lvl.hp,
         dmg: lvl.dmg, def: lvl.def, range: lvl.range, cooldown: lvl.cooldown,
         x: pos.x, y: pos.y, homeX: pos.x, homeY: pos.y,
-        state: 'idle', targetId: null, lastAttack: 0, wave: true, campKey: null, owner: 'ai',
-        _delay: i / Math.max(1, n - 1) * Math.min(5, n * 0.01)
+        state: 'idle', targetId: null, lastAttack: 0, wave: true, campKey: null, owner: 'ai'
       });
     }
     showToast(ICO('epees')+' Vague IA : ' + w + ' épéistes + ' + a + ' archers');
@@ -7896,6 +8127,7 @@
     finishGameSetup();
   });
 
+
   /* ================= MAIN MENU ================= */
   let gameMode = 'solo';       // 'solo', 'ai' ou 'pvp' — figé une fois la partie commencée
   let pendingMode = 'solo';
@@ -7911,6 +8143,190 @@
   modeSoloBtn.addEventListener('click', ()=> setPendingMode('solo'));
   modeAiBtn.addEventListener('click', ()=> setPendingMode('ai'));
   modePvpBtn.addEventListener('click', ()=> setPendingMode('pvp'));
+
+  /* ================= CRÉER MA MAP : PARAMÈTRES ET ÉDITEUR ================= */
+  let customOn = false, customBase = 'empty';
+  const customBtn = document.getElementById('menu-custom-btn'), customPanel = document.getElementById('custom-panel');
+  function refreshCustomUi(){
+    customBtn.textContent = (customOn ? '☑' : '☐') + ' Créer ma map et régler les paramètres (solo)';
+    customBtn.classList.toggle('active', customOn);
+    customPanel.classList.toggle('open', customOn && pendingMode === 'solo');
+    customBtn.style.display = pendingMode === 'solo' ? '' : 'none';
+  }
+  customBtn.addEventListener('click', ()=>{ customOn = !customOn; refreshCustomUi(); });
+  for(const b of [modeSoloBtn, modeAiBtn, modePvpBtn]) b.addEventListener('click', refreshCustomUi);
+  const CP_FIELDS = [
+    ['cp-wavemin', 'waveMin', v => v + ' min'], ['cp-wavemult', 'waveMult', v => '×' + v], ['cp-harvest', 'harvest', v => '×' + v],
+    ['cp-resamount', 'resAmount', v => '×' + v], ['cp-rescount', 'resCount', v => '×' + v]
+  ];
+  for(const [id, key, fmt] of CP_FIELDS){
+    const inp = document.getElementById(id), out = document.getElementById(id + '-v');
+    const upd = ()=>{ out.textContent = fmt(parseFloat(inp.value)); };
+    inp.addEventListener('input', upd); upd();
+  }
+  function readCustomParams(){
+    for(const [id, key] of CP_FIELDS){
+      const v = parseFloat(document.getElementById(id).value);
+      if(isFinite(v) && v > 0) GP[key] = v;
+    }
+  }
+  const cpEmpty = document.getElementById('cp-base-empty'), cpRandom = document.getElementById('cp-base-random');
+  function setCustomBase(b){ customBase = b; cpEmpty.classList.toggle('active', b === 'empty'); cpRandom.classList.toggle('active', b === 'random'); }
+  cpEmpty.addEventListener('click', ()=> setCustomBase('empty'));
+  cpRandom.addEventListener('click', ()=> setCustomBase('random'));
+  refreshCustomUi();
+
+  // Carte entièrement vide (herbe), Académie au centre ; le joueur dessine ensuite
+  function generateEmptyMap(){
+    academyHp = ACADEMY_MAX_HP; waveNumber = 0; waveNextAt = null; waveSize = 0; gameOver = false;
+    mmTerrain = null; ai = null;
+    boats = []; boatQueue = []; selectedBoat = null; fmtBoatPending = null;
+    riverVerts = new Uint8Array(RV_W * RV_H);
+    map = emptyMap();
+    applyRiverGrid(map);
+    resourceTiles = [];
+    const acx = Math.floor(MAP_W/2) - 1, acy = Math.floor(MAP_H/2) - 1;
+    academieTile = {x: acx, y: acy, w: 2, h: 2};
+    for(let y = acy; y < acy + 2; y++) for(let x = acx; x < acx + 2; x++) map[y][x].occupied = true;
+    rebuildWalkGrid(); relabelWalk();
+    assignGroundZones(map);
+    hills = [];
+    groundChunkReset();
+  }
+
+  // Éditeur : pinceaux rond d'eau (diamètre 1 à 8), arbres, or, baies, pierre, gommes
+  const EDITOR_RES = {forest: 200, gold: 150, berries: 170, stone: 160};
+  const isResType = (t)=> t === 'forest' || t === 'gold' || t === 'berries' || t === 'stone';
+  const mapEditor = {active: false, tool: 'water', size: 2, painting: null, last: null, flushAt: 0, dirty: false, resDirty: false, variant: 0};
+  const mebBar = document.getElementById('map-editor-bar');
+  for(let d = 1; d <= 8; d++){
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'meb-btn' + (d === mapEditor.size ? ' active' : ''); b.dataset.size = d; b.textContent = d;
+    b.title = 'Pinceau de ' + d + ' case' + (d > 1 ? 's' : '') + ' de diamètre';
+    document.getElementById('meb-sizes').appendChild(b);
+  }
+  function setEditorTool(t){
+    mapEditor.tool = t;
+    for(const b of mebBar.querySelectorAll('[data-tool]')) b.classList.toggle('active', b.dataset.tool === t);
+  }
+  function setEditorSize(d){
+    mapEditor.size = d;
+    for(const b of mebBar.querySelectorAll('[data-size]')) b.classList.toggle('active', parseInt(b.dataset.size, 10) === d);
+  }
+  mebBar.addEventListener('click', (e)=>{
+    const b = e.target.closest('button'); if(!b) return;
+    if(b.dataset.tool) setEditorTool(b.dataset.tool);
+    else if(b.dataset.size) setEditorSize(parseInt(b.dataset.size, 10));
+  });
+  function openMapEditor(){
+    mapEditor.active = true; mapEditor.painting = null; mapEditor.last = null;
+    mebBar.classList.add('visible');
+    document.getElementById('bottombar').style.visibility = 'hidden';
+    showToast('Dessine ta map : Eau, Arbres, minerais. Utilise « Déplacer » (ou 2 doigts / molette) pour bouger la caméra.');
+  }
+  function closeMapEditor(){
+    editorFlush(true);
+    mapEditor.active = false; mapEditor.painting = null;
+    mebBar.classList.remove('visible');
+    rebuildWalkGrid(); relabelWalk();
+    groundChunkReset(); mmTerrain = null; boatGridDirty = true;
+    beginAcademyPlacement();
+  }
+  document.getElementById('meb-done').addEventListener('click', closeMapEditor);
+  document.getElementById('meb-clear').addEventListener('click', ()=>{
+    if(!confirm('Tout effacer et repartir d\'une carte vide ?')) return;
+    generateEmptyMap(); centerCameraOnAcademy();
+  });
+  document.getElementById('meb-random').addEventListener('click', ()=>{
+    if(!confirm('Remplacer ta carte par une carte aléatoire ?')) return;
+    generateMap(); centerCameraOnAcademy();
+    groundChunkReset(); mmTerrain = null;
+  });
+
+  function editorBrushTiles(tx, ty, d){
+    const out = [], r2 = (d/2)*(d/2) + 0.25, R = Math.ceil(d/2);
+    for(let dy = -R; dy <= R; dy++) for(let dx = -R; dx <= R; dx++){
+      if(dx*dx + dy*dy > r2) continue;
+      const x = tx + dx, y = ty + dy;
+      if(x >= 0 && y >= 0 && x < MAP_W && y < MAP_H) out.push([x, y]);
+    }
+    return out;
+  }
+  // Recalcule l'eau (masque de rive, type de case, proximité) uniquement autour de la zone modifiée
+  function editorRefreshRegion(x0, y0, x1, y1){
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(MAP_W - 1, x1); y1 = Math.min(MAP_H - 1, y1);
+    for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++){
+      const t = map[y][x];
+      const mask = riverVerts[y*RV_W + x] | (riverVerts[y*RV_W + x + 1] << 1) | (riverVerts[(y+1)*RV_W + x + 1] << 2) | (riverVerts[(y+1)*RV_W + x] << 3);
+      t.rv = mask;
+      if(mask){
+        if(t.type === 'grass') t.type = 'water';
+        else if(isResType(t.type)){ t.type = 'water'; t.amount = 0; t.maxAmount = 0; mapEditor.resDirty = true; }
+      } else {
+        if(t.type === 'water') t.type = 'grass';
+        t.ford = false;
+      }
+    }
+    for(let y = Math.max(0, y0 - 1); y <= Math.min(MAP_H - 1, y1 + 1); y++) for(let x = Math.max(0, x0 - 1); x <= Math.min(MAP_W - 1, x1 + 1); x++){
+      let near = false;
+      for(let dy = -1; dy <= 1 && !near; dy++) for(let dx = -1; dx <= 1; dx++){
+        const nx = x + dx, ny = y + dy;
+        if(nx >= 0 && ny >= 0 && nx < MAP_W && ny < MAP_H && map[ny][nx].rv){ near = true; break; }
+      }
+      map[y][x].nearWater = near;
+    }
+  }
+  function editorApply(tx, ty){
+    const tool = mapEditor.tool, tiles = editorBrushTiles(tx, ty, mapEditor.size);
+    if(!tiles.length) return;
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+    for(const [x, y] of tiles){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
+    if(tool === 'water' || tool === 'eraseWater'){
+      const val = tool === 'water' ? 1 : 0;
+      for(const [x, y] of tiles){
+        riverVerts[y*RV_W + x] = val; riverVerts[y*RV_W + x + 1] = val;
+        riverVerts[(y+1)*RV_W + x] = val; riverVerts[(y+1)*RV_W + x + 1] = val;
+      }
+      editorRefreshRegion(x0 - 1, y0 - 1, x1 + 1, y1 + 1);
+    } else if(tool === 'erase'){
+      for(const [x, y] of tiles){
+        const t = map[y][x];
+        if(isResType(t.type)){ t.type = 'grass'; t.amount = 0; t.maxAmount = 0; mapEditor.resDirty = true; }
+      }
+    } else if(EDITOR_RES[tool]){
+      const amt = Math.max(1, Math.round(EDITOR_RES[tool] * GP.resAmount));
+      for(const [x, y] of tiles){
+        const t = map[y][x];
+        if(t.rv || t.occupied) continue;                       // ni dans l'eau / sur la rive, ni sous l'Académie
+        const was = isResType(t.type);
+        if(!was && t.type !== 'grass') continue;
+        t.type = tool; t.amount = amt; t.maxAmount = amt; t.rockyVariant = mapEditor.variant; t.deco = undefined;
+        if(!was) resourceTiles.push({x, y});
+      }
+    }
+    mapEditor.dirty = true;
+  }
+  function editorFlush(force){
+    const now = performance.now();
+    if(!mapEditor.dirty || (!force && now - mapEditor.flushAt < 90)) return;
+    mapEditor.flushAt = now; mapEditor.dirty = false;
+    if(mapEditor.resDirty){ resourceTiles = resourceTiles.filter(rt => isResType(map[rt.y][rt.x].type)); mapEditor.resDirty = false; }
+    groundChunkReset(); mmTerrain = null; boatGridDirty = true;
+  }
+  function editorPaintAt(e){
+    const rect = canvas.getBoundingClientRect();
+    const {x: px, y: py} = toUnzoomed(e.clientX - rect.left, e.clientY - rect.top);
+    const {tx, ty} = unproject(px, py);
+    const last = mapEditor.last;
+    if(last && (last.x !== tx || last.y !== ty)){
+      // trait continu : on remplit les cases entre les deux positions du doigt / de la souris
+      const n = Math.max(Math.abs(tx - last.x), Math.abs(ty - last.y));
+      for(let i = 1; i <= n; i++) editorApply(Math.round(last.x + (tx - last.x) * i / n), Math.round(last.y + (ty - last.y) * i / n));
+    } else if(!last) editorApply(tx, ty);
+    mapEditor.last = {x: tx, y: ty};
+    editorFlush(false);
+  }
+
 
   const menuOverlay = document.getElementById('menu-overlay');
   const menuStartBtn = document.getElementById('menu-start');
@@ -7946,8 +8362,11 @@
     if(menuStartBtn.disabled || gameStarted) return;
     gameStarted = true;
     gameMode = pendingMode;
+    Object.assign(GP, GP_DEFAULT);
+    const custom = customOn && gameMode === 'solo';
+    if(custom) readCustomParams();
     menuOverlay.classList.add('hidden');
-    init();
+    init(null, custom ? {editor: true, emptyMap: customBase === 'empty'} : null);
   });
 
   menuContinueBtn.addEventListener('click', ()=>{
@@ -8297,6 +8716,18 @@
 
   /* ================= CHANGELOG ================= */
   const CHANGELOG = [
+    {
+      version: 'v0.48',
+      title: 'Vagues organisées, éditeur de map, paramètres',
+      changes: [
+        "Vagues : jusqu'à 3000 troupes, puis de plus en plus puissantes (vie et dégâts) ; plus de départ échelonné, tout le monde se met en marche en même temps",
+        "Vagues en escouades de ~50 : guerriers devant, archers derrière, avance groupée, alerte partagée au contact, les archers reculent si on s'approche trop",
+        "Apparition des vagues à l'autre bout de la carte par rapport à l'Académie, sur la terre ferme, loin des bords et jamais dans l'eau ; une troupe par case (fini les troupes immobiles)",
+        "Troupes (les tiennes comme les ennemies) ramenées sur la terre ferme si elles se retrouvent dans l'eau, une forêt ou au bord de la carte",
+        "Nouvel onglet « Créer ma map » (solo) : pinceaux eau (diamètre 1 à 8), arbres, or, baies, pierre, gommes ; carte vide ou aléatoire au départ",
+        "Paramètres réglables : durée entre les vagues, multiplicateur de vague, vitesse de récolte, quantité par ressource, nombre de gisements"
+      ]
+    },
     {
       version: 'v0.47',
       title: 'Sauvegarde automatique',
