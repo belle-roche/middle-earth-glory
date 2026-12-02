@@ -8810,17 +8810,42 @@
   /* ================= CHANGELOG ================= */
   const CHANGELOG = [
     {
-      version: 'v0.48',
-      title: 'Vagues organisées, éditeur de map, paramètres',
+      version: 'v0.50',
+      title: 'Ponts : plus étroits, en gris, bateaux qui passent dessous',
       changes: [
-        "Map perso : plus aucun pont automatique ; nouveaux outils « Pont » et « Gomme pont » dans l'éditeur",
-        "Les ponts sont la tuile normale (même case, même hauteur) mais avec le vert passé en gris, reliefs conservés",
-        "Vagues : jusqu'à 3000 troupes, puis de plus en plus puissantes (vie et dégâts) ; plus de départ échelonné, tout le monde se met en marche en même temps",
-        "Vagues en escouades de ~50 : guerriers devant, archers derrière, avance groupée, alerte partagée au contact, les archers reculent si on s'approche trop",
-        "Apparition des vagues à l'autre bout de la carte par rapport à l'Académie, sur la terre ferme, loin des bords et jamais dans l'eau ; une troupe par case (fini les troupes immobiles)",
-        "Troupes (les tiennes comme les ennemies) ramenées sur la terre ferme si elles se retrouvent dans l'eau, une forêt ou au bord de la carte",
-        "Nouvel onglet « Créer ma map » (solo) : pinceaux eau (diamètre 1 à 8), arbres, or, baies, pierre, gommes ; carte vide ou aléatoire au départ",
-        "Paramètres réglables : durée entre les vagues, multiplicateur de vague, vitesse de récolte, quantité par ressource, nombre de gisements"
+        "Les ponts générés font 2 cases de large au lieu de 4 (bandes droites au lieu de gros blocs), un peu moins nombreux (14 à 20) ; toutes les terres restent reliées à l'Académie",
+        "Un pont est la tuile d'herbe normale (même case, même hauteur, même zone de collision) dont le vert passe en gris pierre ; le relief est conservé mais adouci pour éviter l'effet de bruit",
+        "Les bateaux passent sous les ponts : les cases de pont posées sur de l'eau restent navigables, ainsi que les cases de rive collées au pont (leurs coins d'eau avaient été pris par le pont)",
+        "Map perso (« Créer ma map ») : plus aucun pont ni passage creusé automatiquement ; nouveaux outils « Pont » et « Gomme pont » dans l'éditeur (la gomme remet l'eau d'origine)",
+        "Les sauvegardes retiennent quels ponts laissent passer les bateaux (anciennes sauvegardes : devinés)"
+      ]
+    },
+    {
+      version: 'v0.49',
+      title: 'Vagues organisées, éditeur de map, paramètres de jeu',
+      changes: [
+        "Vagues : jusqu'à 3000 troupes, puis de plus en plus puissantes (+6 % de vie et de dégâts par vague, +10 % de plus une fois le plafond atteint)",
+        "Fini le départ échelonné : toutes les troupes d'une vague se mettent en marche en même temps",
+        "Correction des troupes qui restaient immobiles : deux troupes en marche se traversent au lieu de se repousser à la vitesse de marche, et elles apparaissent à une par case (plus en rond)",
+        "Vagues en escouades de ~50 : guerriers devant, archers derrière, avance groupée, alerte partagée dès qu'une troupe est au contact, archers ennemis qui reculent si un soldat s'approche trop",
+        "Apparition des vagues à l'autre bout de la carte par rapport à l'Académie, sur la terre ferme (même terre que l'Académie), à au moins 20 cases du bord et jamais dans l'eau",
+        "Toutes les troupes (les tiennes comme les ennemies) sont ramenées sur la terre ferme si elles se retrouvent dans l'eau, une forêt ou au bord de la carte",
+        "Nouvel onglet « Créer ma map » dans le menu (solo) : pinceaux eau (diamètre 1 à 8), arbres, or, baies, pierre, gommes ; carte de départ vide ou aléatoire, puis pose de l'Académie",
+        "Paramètres réglables : durée entre les vagues, multiplicateur de vague, vitesse de récolte, quantité par ressource, nombre de gisements (sauvegardés avec la partie)"
+      ]
+    },
+    {
+      version: 'v0.48',
+      title: 'Groupes de troupes, aggro et archers',
+      changes: [
+        "Retrait des ajouts de stabilité de la v0.47 (résolution adaptative, isolation des modules, protections mémoire, budget de trajets, affichage F3) ; la sauvegarde automatique est conservée",
+        "Les bâtiments de plusieurs cases (château, donjon, caserne, académie…) sont posés sur leur empreinte au sol et ne flottent plus au-dessus des tiles",
+        "Groupes de troupes : chaque ordre donné à une sélection crée un groupe ; un soldat resélectionné dans un autre ordre quitte son ancien groupe pour le nouveau ; les recrues sont regroupées selon leurs postes de garde",
+        "Infanterie : tout le groupe charge dès qu'un ennemi est à moins de 30 cases de son poste, puis retourne à sa place quand il n'y en a plus (un seul scan par groupe au lieu d'un par soldat)",
+        "Archers : ils ne chargent jamais seuls et tirent depuis leur poste ; un ennemi à moins de 15 cases appelle l'infanterie de leur groupe ou la plus proche ; le groupe d'archers le plus proche vient en appui tant que l'infanterie est engagée",
+        "Les archers restent au moins 2 cases derrière l'infanterie et reculent en tirant si un ennemi passe sous environ 3 cases",
+        "Aggro maintenue (jusqu'à 35 cases et au moins 2,5 s) : plus de va-et-vient quand l'ennemi oscille autour de la limite",
+        "Correction : la « place » des soldats ne suit plus leur position pendant le combat (ils ressortaient vers l'ancien champ de bataille après être rentrés) ; pas de retour à la place tant que le groupe détecte, ni pour des archers proches d'ennemis"
       ]
     },
     {
