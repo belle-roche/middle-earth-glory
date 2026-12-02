@@ -1175,6 +1175,8 @@
         <button type="button" class="meb-btn" data-tool="stone">Pierre</button>
         <button type="button" class="meb-btn" data-tool="erase">Gomme</button>
         <button type="button" class="meb-btn" data-tool="eraseWater">Gomme eau</button>
+        <button type="button" class="meb-btn" data-tool="bridge">Pont</button>
+        <button type="button" class="meb-btn" data-tool="unbridge">Gomme pont</button>
         <button type="button" class="meb-btn" data-tool="pan">Déplacer</button>
       </div>
       <div class="meb-row" id="meb-sizes"><span>Pinceau :</span></div>
@@ -1368,7 +1370,7 @@
   const MAP_W = 346, MAP_H = 346;           // ~3x la surface de l'ancienne carte 200 x 200
   const MAP_SCALE = (MAP_W * MAP_H) / (200 * 200);   // pour garder la même densité de ressources, camps, etc.
   // Paramètres de jeu réglables depuis le menu (onglet « Créer ma map »)
-  const GP_DEFAULT = {waveMin: 5, waveMult: 1, harvest: 1, resAmount: 1, resCount: 1};
+  const GP_DEFAULT = {waveMin: 5, waveMult: 1, harvest: 1, resAmount: 1, resCount: 1, noFords: false};   // noFords : map perso, aucun pont automatique
   const GP = {...GP_DEFAULT};
   const GATHER_RATE = 0.4; // ressource / sec / villageois (1 unité toutes les 2.5s)
   const VILLAGER_SPEED = 70; // px/sec
@@ -2512,7 +2514,9 @@
   function isWalkablePx(px, py){ return isWalkableTile(Math.floor(px / TILE), Math.floor(py / TILE)); }
 
   function setFord(x, y){
-    map[y][x].ford = true;
+    const t = map[y][x];
+    if(!t.ford) t.fb = popcount4(t.rv) >= 2;   // la case était de l'eau navigable : un bateau pourra passer sous le pont
+    t.ford = true;
     walkGrid[y*MAP_W + x] = 1;
   }
 
@@ -2532,11 +2536,11 @@
     }
     return tiles;
   }
-  // Gué de 2 tuiles de large
+  // Pont de 2 cases de large : étroit et droit (avant 4 cases, ça faisait de gros blocs)
   function markFord(tiles, dx, dy){
     for(const [x, y] of tiles){
       setFord(x, y);
-      for(const k of [-1, 1, 2]){   // gué de 4 cases de large
+      for(const k of [1]){
         const qx = x + dy*k, qy = y + dx*k;
         if(qx >= 0 && qy >= 0 && qx < MAP_W && qy < MAP_H && map[qy][qx].rv) setFord(qx, qy);
       }
@@ -2635,10 +2639,6 @@
       if(t.rv){
         setFord(x, y);
         if(qx < MAP_W && qy < MAP_H && map[qy][qx].rv) setFord(qx, qy);
-        for(const k of [-1, 2]){   // passage creusé : 4 cases de large aussi
-          const wx = x + pdx*k, wy = y + pdy*k;
-          if(wx >= 0 && wy >= 0 && wx < MAP_W && wy < MAP_H && map[wy][wx].rv) setFord(wx, wy);
-        }
         // prolonge jusqu'à la berge : tuile suivante si elle a encore un coin d'eau
         for(const sg of [1, -1]){
           const ex = x + ddx*sg, ey = y + ddy*sg;
@@ -2654,6 +2654,7 @@
 
   // Relie chaque zone de terre (assez grande) à celle de l'Académie par le passage le plus court
   function connectWalkableAreas(bx, by){
+    if(GP.noFords) return;   // map perso : on ne creuse ni ne relie rien automatiquement
     for(let round = 0; round < 400; round++){
       const {label, sizes} = labelWalkable();
       const main = label[by*MAP_W + bx];
@@ -2668,6 +2669,7 @@
 
   // Un bâtiment posé dans une poche isolée : on lui ouvre un sentier vers la base
   function connectTileToMain(x, y){
+    if(GP.noFords) return;
     const bx = Math.floor(academieTile.x), by = Math.floor(academieTile.y);
     const {label} = labelWalkable();
     const main = label[by*MAP_W + bx];
@@ -2750,12 +2752,13 @@
 
   // Gués aléatoires en plus, puis on garantit que toute la terre reste accessible
   function generateFords(bx, by){
-    for(let y = 0; y < MAP_H; y++) for(let x = 0; x < MAP_W; x++) map[y][x].ford = false;
+    if(GP.noFords) return;   // map perso : les ponts sont posés à la main dans l'éditeur
+    for(let y = 0; y < MAP_H; y++) for(let x = 0; x < MAP_W; x++){ map[y][x].ford = false; map[y][x].fb = undefined; }
     rebuildWalkGrid();
     connectWalkableAreas(Math.floor(bx), Math.floor(by));
     const cand = [];
     for(let y = 0; y < MAP_H; y++) for(let x = 0; x < MAP_W; x++) if(map[y][x].rv === 15 && !map[y][x].ford) cand.push([x, y]);
-    const placed = [], want = 18 + Math.floor(Math.random()*9);   // beaucoup de passages : l'armée se répartit
+    const placed = [], want = 14 + Math.floor(Math.random()*7);   // plusieurs passages : l'armée se répartit
     for(let tries = 0; tries < 2500 && placed.length < want && cand.length; tries++){
       const [x, y] = cand[Math.floor(Math.random()*cand.length)];
       if(map[y][x].ford || placed.some(p => Math.hypot(p[0]-x, p[1]-y) < 30)) continue;
@@ -2774,8 +2777,25 @@
     for(let y = 0; y < MAP_H; y++) for(let x = 0; x < MAP_W; x++) if(map[y][x].ford) out.push(x, y);
     return out;
   }
+  function encodeFordsBoat(){
+    const out = [];
+    for(let y = 0; y < MAP_H; y++) for(let x = 0; x < MAP_W; x++) if(map[y][x].ford && map[y][x].fb) out.push(x, y);
+    return out;
+  }
+  // anciennes sauvegardes (sans cette liste) : on devine — un pont a de l'eau navigable de part et d'autre
+  function deriveFordBoatFlags(){
+    for(let y = 0; y < MAP_H; y++) for(let x = 0; x < MAP_W; x++){
+      const t = map[y][x]; if(!t.ford) continue;
+      let n = 0;
+      for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const nx = x + dx, ny = y + dy;
+        if(nx >= 0 && ny >= 0 && nx < MAP_W && ny < MAP_H){ const o = map[ny][nx]; if(!o.ford && o.rv && popcount4(o.rv) >= 2) n++; }
+      }
+      t.fb = n >= 2;
+    }
+  }
   function applyFordList(list){
-    for(let y = 0; y < MAP_H; y++) for(let x = 0; x < MAP_W; x++) map[y][x].ford = false;
+    for(let y = 0; y < MAP_H; y++) for(let x = 0; x < MAP_W; x++){ map[y][x].ford = false; map[y][x].fb = undefined; }
     for(let i = 0; i + 1 < list.length; i += 2){
       const x = list[i], y = list[i+1];
       if(x >= 0 && y >= 0 && x < MAP_W && y < MAP_H) map[y][x].ford = true;
@@ -5694,8 +5714,19 @@
     const N = MAP_W * MAP_H;
     for(let y = 0; y < MAP_H; y++) for(let x = 0; x < MAP_W; x++){
       const t = map[y][x];
-      boatGrid[y*MAP_W + x] = (t.rv && popcount4(t.rv) >= 2 && !t.ford) ? 1 : 0;
+      // eau navigable ; une case de pont posée sur de l'eau reste navigable (le bateau passe sous le pont)
+      boatGrid[y*MAP_W + x] = (t.rv && popcount4(t.rv) >= 2 && !t.ford) || (t.ford && t.fb) ? 1 : 0;
     }
+    // bords du pont : les cases de rive collées à un pont n'ont plus assez de coins d'eau (le pont leur en a pris),
+    // on les ouvre aussi pour que le bateau puisse s'engager sous le pont
+    const edge = [];
+    for(let y = 0; y < MAP_H; y++) for(let x = 0; x < MAP_W; x++){
+      const t = map[y][x];
+      if(!t.rv || t.ford || boatGrid[y*MAP_W + x]) continue;
+      if((x > 0 && map[y][x-1].ford && map[y][x-1].fb) || (x < MAP_W-1 && map[y][x+1].ford && map[y][x+1].fb) ||
+         (y > 0 && map[y-1][x].ford && map[y-1][x].fb) || (y < MAP_H-1 && map[y+1][x].ford && map[y+1][x].fb)) edge.push(y*MAP_W + x);
+    }
+    for(const i of edge) boatGrid[i] = 1;
     boatLabel.fill(0); boatSizes = [0];
     let next = 0;
     for(let i = 0; i < N; i++){
@@ -6384,9 +6415,37 @@
   // Sol de base : herbe / berges / eau (planche grass_and_water).
   // Dans chaque cellule 64x64 de la planche, le losange (64x32) a son centre à 37 px du haut.
   const RIVER_CELL_CENTER_Y = 37;
+  // Planche grise pour les ponts : même planche, mêmes cases, même taille ; seul le vert devient gris (l'ombrage / les reliefs
+  // sont gardés grâce à la luminance). Générée une fois.
+  let grayRiverSheetCv = null, graySrc = null;
+  function grayRiverSheet(src){
+    if(grayRiverSheetCv && graySrc === src) return grayRiverSheetCv;
+    const cv = document.createElement('canvas');
+    cv.width = src.naturalWidth; cv.height = src.naturalHeight;
+    const c = cv.getContext('2d');
+    c.drawImage(src, 0, 0);
+    try{
+      const img = c.getImageData(0, 0, cv.width, cv.height), d = img.data;
+      for(let i = 0; i < d.length; i += 4){
+        if(!d[i+3]) continue;
+        const r = d[i], g = d[i+1], b = d[i+2], gd = g - Math.max(r, b);
+        if(gd <= 3) continue;                                   // pas du vert (eau, sable, bords…) : on ne touche pas
+        // ton pierre + relief de l'herbe adouci de moitié (le contraste brut de l'herbe donne du bruit une fois grisé)
+        const L = 0.299*r + 0.587*g + 0.114*b, rel = (L - 105) * 0.5, k = Math.min(1, gd / 14);
+        const sr = 128 + rel, sg = 126 + rel, sb = 120 + rel;
+        d[i]   = r + (sr - r) * k;
+        d[i+1] = g + (sg - g) * k;
+        d[i+2] = b + (sb - b) * k;
+      }
+      c.putImageData(img, 0, 0);
+    }catch(err){ return src; }     // canvas protégé : on garde la planche d'origine
+    grayRiverSheetCv = cv; graySrc = src;
+    return cv;
+  }
   function drawGroundBase(t, x, y, px, py){
-    const rs = IMAGES.riverSheet;
+    let rs = IMAGES.riverSheet;
     if(rs && rs.naturalWidth){
+      if(t.ford) rs = grayRiverSheet(rs);
       const [row, col] = riverSheetCell(t.rv || 0, x, y);
       ctx.drawImage(rs, col*64, row*64, 64, 64, px-TILE_W/2, py-RIVER_CELL_CENTER_Y, 64, 64);
       return;
@@ -7601,7 +7660,7 @@
       statSoldiersLost, statVillagersLost, statEnemiesKilled, statCampsCaptured,
       academieTile: {...academieTile},
       rivers: encodeRivers(),
-      fords: encodeFords(),
+      fords: encodeFords(), fordsBoat: encodeFordsBoat(),
       resourceTiles: resTiles,
       troopsX3: true, academyHp, waveNumber, waveSize, params: {...GP},
       waveRemaining: waveNextAt == null ? null : Math.max(0, waveNextAt - now),
@@ -7704,7 +7763,11 @@
     }
     decodeRivers(data.rivers);
     applyRiverGrid(map);
-    if(Array.isArray(data.fords)) applyFordList(data.fords);
+    if(Array.isArray(data.fords)){
+      applyFordList(data.fords);
+      if(Array.isArray(data.fordsBoat)){ for(let i = 0; i + 1 < data.fordsBoat.length; i += 2){ const x = data.fordsBoat[i], y = data.fordsBoat[i+1]; if(x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && map[y][x].ford) map[y][x].fb = true; } }
+      else deriveFordBoatFlags();
+    }
     else if(data.academieTile) generateFords(data.academieTile.x, data.academieTile.y);
     else rebuildWalkGrid();
 
@@ -8178,6 +8241,7 @@
 
   // Carte entièrement vide (herbe), Académie au centre ; le joueur dessine ensuite
   function generateEmptyMap(){
+    for(const row of (map || [])) for(const t of row){ t.ford = false; t.fb = undefined; }
     academyHp = ACADEMY_MAX_HP; waveNumber = 0; waveNextAt = null; waveSize = 0; gameOver = false;
     mmTerrain = null; ai = null;
     boats = []; boatQueue = []; selectedBoat = null; fmtBoatPending = null;
@@ -8197,7 +8261,7 @@
   // Éditeur : pinceaux rond d'eau (diamètre 1 à 8), arbres, or, baies, pierre, gommes
   const EDITOR_RES = {forest: 200, gold: 150, berries: 170, stone: 160};
   const isResType = (t)=> t === 'forest' || t === 'gold' || t === 'berries' || t === 'stone';
-  const mapEditor = {active: false, tool: 'water', size: 2, painting: null, last: null, flushAt: 0, dirty: false, resDirty: false, variant: 0};
+  const mapEditor = {active: false, tool: 'water', size: 2, painting: null, last: null, flushAt: 0, dirty: false, resDirty: false, bridgeDirty: false, bridgeSaved: new Uint8Array(RV_W * RV_H), variant: 0};
   const mebBar = document.getElementById('map-editor-bar');
   for(let d = 1; d <= 8; d++){
     const b = document.createElement('button');
@@ -8219,6 +8283,7 @@
     else if(b.dataset.size) setEditorSize(parseInt(b.dataset.size, 10));
   });
   function openMapEditor(){
+    mapEditor.bridgeSaved.fill(0);
     mapEditor.active = true; mapEditor.painting = null; mapEditor.last = null;
     mebBar.classList.add('visible');
     document.getElementById('bottombar').style.visibility = 'hidden';
@@ -8226,6 +8291,7 @@
   }
   function closeMapEditor(){
     editorFlush(true);
+    computeFordIds();
     mapEditor.active = false; mapEditor.painting = null;
     mebBar.classList.remove('visible');
     rebuildWalkGrid(); relabelWalk();
@@ -8235,11 +8301,11 @@
   document.getElementById('meb-done').addEventListener('click', closeMapEditor);
   document.getElementById('meb-clear').addEventListener('click', ()=>{
     if(!confirm('Tout effacer et repartir d\'une carte vide ?')) return;
-    generateEmptyMap(); centerCameraOnAcademy();
+    generateEmptyMap(); mapEditor.bridgeSaved.fill(0); centerCameraOnAcademy();
   });
   document.getElementById('meb-random').addEventListener('click', ()=>{
     if(!confirm('Remplacer ta carte par une carte aléatoire ?')) return;
-    generateMap(); centerCameraOnAcademy();
+    generateMap(); mapEditor.bridgeSaved.fill(0); centerCameraOnAcademy();
     groundChunkReset(); mmTerrain = null;
   });
 
@@ -8260,11 +8326,11 @@
       const mask = riverVerts[y*RV_W + x] | (riverVerts[y*RV_W + x + 1] << 1) | (riverVerts[(y+1)*RV_W + x + 1] << 2) | (riverVerts[(y+1)*RV_W + x] << 3);
       t.rv = mask;
       if(mask){
+        if(t.ford && mapEditor.tool === 'water'){ t.ford = false; t.fb = undefined; }
         if(t.type === 'grass') t.type = 'water';
         else if(isResType(t.type)){ t.type = 'water'; t.amount = 0; t.maxAmount = 0; mapEditor.resDirty = true; }
       } else {
-        if(t.type === 'water') t.type = 'grass';
-        t.ford = false;
+        if(t.type === 'water' && !t.ford) t.type = 'grass';
       }
     }
     for(let y = Math.max(0, y0 - 1); y <= Math.min(MAP_H - 1, y1 + 1); y++) for(let x = Math.max(0, x0 - 1); x <= Math.min(MAP_W - 1, x1 + 1); x++){
@@ -8286,6 +8352,32 @@
       for(const [x, y] of tiles){
         riverVerts[y*RV_W + x] = val; riverVerts[y*RV_W + x + 1] = val;
         riverVerts[(y+1)*RV_W + x] = val; riverVerts[(y+1)*RV_W + x + 1] = val;
+      }
+      editorRefreshRegion(x0 - 1, y0 - 1, x1 + 1, y1 + 1);
+    } else if(tool === 'bridge'){
+      // pont : une case d'eau devient une vraie case de terre (même case, même hauteur), dessinée en gris
+      for(const [x, y] of tiles){
+        const t = map[y][x];
+        if(!t.rv || t.ford || t.occupied) continue;
+        t.fb = popcount4(t.rv) >= 2; t.ford = true; mapEditor.bridgeDirty = true;
+        // on retient les coins qui étaient de l'eau : la gomme pont les remet exactement comme avant
+        for(const v of [y*RV_W + x, y*RV_W + x + 1, (y+1)*RV_W + x, (y+1)*RV_W + x + 1]) if(riverVerts[v]) mapEditor.bridgeSaved[v] = 1;
+      }
+    } else if(tool === 'unbridge'){
+      for(const [x, y] of tiles){
+        const t = map[y][x];
+        if(!t.ford) continue;
+        t.ford = false; t.fb = undefined; mapEditor.bridgeDirty = true;
+        // l'eau d'origine revient sous la case, sauf aux coins que partage encore un pont voisin
+        for(const [vx, vy] of [[x, y], [x+1, y], [x, y+1], [x+1, y+1]]){
+          const v = vy*RV_W + vx;
+          if(!mapEditor.bridgeSaved[v]) continue;
+          let shared = false;
+          for(const [ax, ay] of [[vx-1, vy-1], [vx, vy-1], [vx-1, vy], [vx, vy]]){
+            if(ax >= 0 && ay >= 0 && ax < MAP_W && ay < MAP_H && map[ay][ax].ford){ shared = true; break; }
+          }
+          if(!shared){ riverVerts[v] = 1; mapEditor.bridgeSaved[v] = 0; }
+        }
       }
       editorRefreshRegion(x0 - 1, y0 - 1, x1 + 1, y1 + 1);
     } else if(tool === 'erase'){
@@ -8310,6 +8402,7 @@
     const now = performance.now();
     if(!mapEditor.dirty || (!force && now - mapEditor.flushAt < 90)) return;
     mapEditor.flushAt = now; mapEditor.dirty = false;
+    if(mapEditor.bridgeDirty){ mapEditor.bridgeDirty = false; bakeFords(); }   // les cases de pont deviennent de la terre (rive recalculée autour)
     if(mapEditor.resDirty){ resourceTiles = resourceTiles.filter(rt => isResType(map[rt.y][rt.x].type)); mapEditor.resDirty = false; }
     groundChunkReset(); mmTerrain = null; boatGridDirty = true;
   }
@@ -8364,7 +8457,7 @@
     gameMode = pendingMode;
     Object.assign(GP, GP_DEFAULT);
     const custom = customOn && gameMode === 'solo';
-    if(custom) readCustomParams();
+    if(custom){ readCustomParams(); GP.noFords = true; }
     menuOverlay.classList.add('hidden');
     init(null, custom ? {editor: true, emptyMap: customBase === 'empty'} : null);
   });
@@ -8720,6 +8813,8 @@
       version: 'v0.48',
       title: 'Vagues organisées, éditeur de map, paramètres',
       changes: [
+        "Map perso : plus aucun pont automatique ; nouveaux outils « Pont » et « Gomme pont » dans l'éditeur",
+        "Les ponts sont la tuile normale (même case, même hauteur) mais avec le vert passé en gris, reliefs conservés",
         "Vagues : jusqu'à 3000 troupes, puis de plus en plus puissantes (vie et dégâts) ; plus de départ échelonné, tout le monde se met en marche en même temps",
         "Vagues en escouades de ~50 : guerriers devant, archers derrière, avance groupée, alerte partagée au contact, les archers reculent si on s'approche trop",
         "Apparition des vagues à l'autre bout de la carte par rapport à l'Académie, sur la terre ferme, loin des bords et jamais dans l'eau ; une troupe par case (fini les troupes immobiles)",
